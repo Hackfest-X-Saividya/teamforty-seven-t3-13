@@ -43,3 +43,9 @@
 - Built: reset endpoint + footer button, lazy-loaded routes, error boundary, skip link, focus ring, reduced motion, wrapping mobile header, README, ARCHITECTURE, DEMO_SCRIPT (with backup recording outline).
 - Checks: 78 tests passed (incl. reset restores months, markers, rooms, wattages). 375-px pass over all 9 routes: scrollWidth = 375, no error states, no console errors. Fresh clone gate with a missing DB seeds everything (cold start).
 - Not done: a real phone test, a screen-reader pass, Lighthouse scores (not run).
+
+## Stage 8: Organization mode (branch stage-8-org; actual wall clock 15:17 to 15:23 IST)
+- Built: engine `org.py` (Organization/Facility/FacilityMonth/Commute/Target, `facility_lines`, `org_footprint`, `compare_periods`, `track_target`, `facility_average_inputs`), `org_actions.json`, SAMPLE org (Pune office, Bengaluru office, Training campus linked to the sample campus; fleet by fuel log and by km; diesel generator; 24 months), OrgDoc + seed + reset, `/api/org`, `/footprint`, `/target`, `/facility/{id}`, `/compare-facilities`; report section, CSV `facility` column + org rows, methodology caveat. Pages: Organization overview, facility detail, compare.
+- Tests: 93 passed, incl. org total = sum of facilities; scopes sum to total (org and each facility); linked campus = Campus mode (and 6-month pro-rating); target reduction / no change / increase (+ reached); boundary scope tags; commute formula; dated grid factor per month; period comparison; rank_actions reuse; API, report and CSV.
+- Browser: overview 359.28 t, target 27% of 15%; Pune 131.12 t with office actions; compare page renders Pune vs Bengaluru; methodology shows the caveat; no horizontal overflow.
+- Not done: flights/trains/hotels (none sourced or approved); market-based scope 2; facility editing UI (data is seeded; the API is read-only for orgs).

@@ -39,6 +39,14 @@ class CampusDoc(SQLModel, table=True):
     is_sample: bool = False
 
 
+class OrgDoc(SQLModel, table=True):
+    """The organisation (facilities, monthly activity, target) stored as one validated JSON document."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str
+    org_json: str
+    is_sample: bool = False
+
+
 _engine = None
 
 

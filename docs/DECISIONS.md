@@ -42,3 +42,13 @@ Each entry: what, why, and whether it deviates from the brief.
 38. **Reset demo data** = `POST /api/demo/reset` (re-seeds the sample profile, months, markers and campus). The footer button asks for confirmation.
 39. **Pages load on demand** (`React.lazy`). First load 264 kB (84 kB gzip); the chart library is a separate 349 kB chunk. Vite's size warning is gone.
 40. **Accessibility basics:** skip link, labelled nav, visible focus ring, reduced-motion support, an error boundary per page, text labels next to every colour.
+
+## Stage 8 (branch stage-8-org, cut from main at v1-demo; independent of stage-7-ai)
+49. **Organization → Facilities** sits above Campus without changing it. A facility with `campus_id` reuses `campus_predict`; for a period shorter or longer than 12 months its lines are pro-rated by months ÷ 12 (said in each formula).
+50. **One calculation path.** Facility activities are built as `Activity` objects and go through `emission()` and `summarise()`; labels, ranges and the dated CEA factor (per month) come for free.
+51. **Scopes by boundary, not by factor default.** On-site fuel and company vehicles are scope 1 (vehicles logged by km keep their per-km factor but are re-tagged scope 1 with an `owned_vehicle_scope1` flag); electricity is scope 2 location-based; commuting, business ground travel and waste are scope 3.
+52. **Commuting** = headcount × mode share × average one-way km × 2 × working days per month, `assumed` unless entered. Shares need not add to 1; the rest is treated as walking/cycling (zero) and the note says so.
+53. **Reuse:** office actions are ranked by the existing `rank_actions` on a facility's average month (only electricity, fuel and waste are carried into that view); campus-linked facilities reuse `reconcile_months` and `plan_target`. Office action numbers are new placeholders (`org_actions.json`).
+54. **Target tracking:** progress = (baseline − current) ÷ baseline ÷ target; "no change" if the change is under 0.1% (display default).
+55. **Not added:** flights, trains and hotels (no sourced Indian factor approved), market-based scope 2, refrigerants, purchased goods. The UI, report and methodology carry: "Indicative; not a complete GHG Protocol inventory; not BRSR-ready".
+56. **Stored as one JSON document** (`OrgDoc`), seeded idempotently and restored by "Reset demo data".

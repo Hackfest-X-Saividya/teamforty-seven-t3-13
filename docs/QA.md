@@ -67,3 +67,13 @@
 3. On a phone (or 375-px window) open every nav link. No sideways scrolling; nav row scrolls.
 4. Press Tab from the top of any page. A "Skip to content" link appears, then a visible focus ring moves through the controls.
 5. Stop the backend while a page is open, then change an input. A clear error message appears, not a blank page.
+
+## Stage 8 (organization mode, branch stage-8-org)
+1. Nav → Organization. Expect SAMPLE banner, the boundary note, total 359.28 t for Nov 2025 – Oct 2026, target card "4.0% lower than the baseline: 27% of the 15% target".
+2. By facility: Training campus 136.81 t (same as Campus mode), Pune office 131.12 t, Bengaluru office 91.34 t. By scope and by category add up to the total.
+3. Year on year table: Pune and Bengaluru lower; Training campus unchanged (annual prediction, no history).
+4. Open Pune office: 12 monthly bars, scope split (1: 11.26 t, 2: 88.02 t, 3: 31.84 t), activities with badges, commute assumptions, office actions ranked with ₹ and effort. Tap a figure → formula (commuting shows "120 staff × 0.25 share × 11 km × 2 × 22 working days").
+5. Open Training campus: link to Campus mode, reused bill check and planner summary.
+6. Organization → "compare two facilities": Pune 1.09 t vs Bengaluru 1.14 t per employee, scope and category pairs with a colour key.
+7. /methodology lists the boundary caveat; /report has section 4 "Organization" with facility × scope table and the boundary; CSV has rows with mode "organization", a facility column and scope.
+8. Reset demo data restores the organisation too.

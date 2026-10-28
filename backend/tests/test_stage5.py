@@ -30,7 +30,7 @@ def test_csv_has_campus_and_personal_rows():
     assert resp.headers["content-type"].startswith("text/csv")
     rows = list(csv.DictReader(io.StringIO(resp.text)))
     modes = {r["mode"] for r in rows}
-    assert modes == {"campus", "personal"}
+    assert modes == {"campus", "personal", "organization"}
     assert all(r["formula"] and r["factor_id"] for r in rows)
     fans = next(r for r in rows if r["group"] == "Seminar hall" and "fan" in r["item"].lower())
     assert float(fans["kg_co2e"]) > 0
