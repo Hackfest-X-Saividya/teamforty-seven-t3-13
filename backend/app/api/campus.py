@@ -5,9 +5,11 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from sqlmodel import select
 
-from app.data.loader import load_catalog, load_factors
+from app.data.loader import load_campus_actions, load_catalog, load_factors
 from app.db import CampusDoc, session
 from app.engine.campus import Campus, CampusChange, Room, campus_predict, compare_campus
+from app.engine.planner import plan_target
+from app.engine.reconcile import DEFAULT_THRESHOLD, reconcile_months
 
 router = APIRouter(prefix="/api")
 
@@ -84,3 +86,53 @@ def scenario(body: ScenarioBody) -> dict:
     for k in ("baseline", "scenario"):
         out[k] = {"summary": out[k]["summary"], "by_scope": out[k]["by_scope"], "kwh": out[k]["kwh"]}
     return out
+
+
+class MeasureBody(BaseModel):
+    watts: float
+
+
+@router.post("/campus/rooms/{room_id}/loads/{load_id}/measure")
+def measure_load(room_id: str, load_id: str, body: MeasureBody) -> dict:
+    """Replace a catalog (assumed) wattage with a measured one: the load's label flips to measured."""
+    if body.watts <= 0:
+        raise HTTPException(status_code=422, detail="watts must be positive")
+    with session() as s:
+        d = _doc(s)
+        c = Campus.model_validate_json(d.campus_json)
+        room = next((r for r in c.rooms if r.id == room_id), None)
+        load = next((l for l in room.loads if l.id == load_id), None) if room else None
+        if load is None:
+            raise HTTPException(status_code=404, detail="room or load not found")
+        load.watts, load.watts_provenance = body.watts, "measured"
+        d.campus_json = c.model_dump_json()
+        s.add(d)
+        s.commit()
+    return {"room_id": room_id, "load_id": load_id, "watts": body.watts, "watts_provenance": "measured"}
+
+
+class ReconcileBody(BaseModel):
+    threshold: float = DEFAULT_THRESHOLD
+
+
+@router.post("/campus/reconcile")
+def reconcile_campus(body: ReconcileBody) -> dict:
+    c = stored_campus()[0]
+    pred = campus_predict(c, load_catalog(), load_factors())
+    out = reconcile_months(pred.kwh, [(b.period, b.quantity) for b in c.electricity_bills], body.threshold).model_dump()
+    out["threshold_is_default"] = body.threshold == DEFAULT_THRESHOLD
+    return out
+
+
+class PlanBody(BaseModel):
+    target_pct: float
+    tariff_inr_per_kwh: Optional[float] = None
+
+
+@router.post("/campus/plan-target")
+def plan(body: PlanBody) -> dict:
+    lib, default_tariff = load_campus_actions()
+    tariff = body.tariff_inr_per_kwh if body.tariff_inr_per_kwh is not None else default_tariff
+    res = plan_target(stored_campus()[0], body.target_pct, list(lib), tariff, load_catalog(), load_factors())
+    return {**res.model_dump(), "tariff_inr_per_kwh": tariff, "default_tariff": default_tariff,
+            "library": [a.model_dump() for a in lib]}

@@ -14,6 +14,10 @@ Everything here is seeded as `quality: "unverified"` (or labelled "illustrative"
 | LPG ₹ per kg | ₹60/kg default, user-editable | placeholder | Not sourced. |
 | Action savings % | AC 24 °C 10%, LED 8%, standby 3% of kWh; pressure cooker 15% of LPG; compost 50%, recycling 20% of waste | placeholders | Not sourced. Mode-switch actions (cab→metro/bus, bike→bus, share cab, cycle) use only the factor table. |
 | Action capex / lifetime | bicycle ₹8,000 / 5 yr; LED kit ₹1,500 / 5 yr; compost bin ₹1,200 / 3 yr | placeholders | Not sourced. |
+| Campus tariff | ₹9/kWh default, editable on /campus/plan | placeholder (`campus_actions.json`) | Not sourced. |
+| Campus actions | AC cap 6 h; fans −20%; PC on-time −25%; hostel fan timers −15% (₹36,000); LED retrofit ₹60,000; server consolidation ₹1,50,000; lifetimes 5 yr | placeholders | Not sourced. |
+| Reconciliation threshold | 15% | a default, labelled so in the UI | Brief 7. |
+| Sample electricity bills | 12 monthly kWh values | SAMPLE inputs, marked measured | Made up for the demo. |
 | Solar | not yet used | | |
 
 ## Resolved (team-approved 2026-10-28)

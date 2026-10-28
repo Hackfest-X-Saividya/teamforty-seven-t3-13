@@ -116,3 +116,13 @@ export interface CampusComparison {
   baseline_kg: number; scenario_kg: number; saved_kg: number; saved_pct: number; baseline_kwh: number; scenario_kwh: number;
   rooms: { id: string; name: string; baseline_kg: number; scenario_kg: number; saved_kg: number }[];
 }
+
+export interface Reconciliation { label: string; predicted_kwh: number; actual_kwh: number; gap_kwh: number; gap_pct: number; threshold: number; flagged: boolean; questions: string[] }
+export interface ReconcileResponse { note: string; annual: Reconciliation; months: Reconciliation[]; threshold_is_default: boolean }
+export interface CampusActionResult { id: string; label: string; effort: string; co2_saved_kg_year: number; kwh_saved_year: number; rupees_saved_year: number; capex_inr: number; inr_per_tonne: number; payback_years: number | null }
+export interface PlanResponse {
+  target_pct: number; baseline_kg: number; reachable: boolean; achieved_kg: number; achieved_pct: number; message: string;
+  steps: { action_id: string; label: string; inr_per_tonne: number; combined_saved_kg: number; combined_pct: number }[];
+  actions: CampusActionResult[]; tariff_inr_per_kwh: number; default_tariff: number;
+  library: { id: string; assumptions: { name: string; value: number; unit: string; note: string }[] }[];
+}

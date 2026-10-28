@@ -54,6 +54,7 @@ class Campus(BaseModel):
     rooms: list[Room]
     generator_diesel_log: list[FuelLogEntry] = []   # litres
     canteen_lpg_log: list[FuelLogEntry] = []        # kg
+    electricity_bills: list[FuelLogEntry] = []      # actual monthly kWh from the bills (for reconciliation)
     fuel_provenance: Provenance = "measured"
 
 
@@ -151,6 +152,7 @@ class CampusChange(BaseModel):
     room_id: Optional[str] = None    # None = every room
     load_id: Optional[str] = None
     category: Optional[str] = None   # e.g. "ac", "lighting", "fan"
+    room_types: Optional[list[str]] = None   # limit to these room types (e.g. classrooms, labs)
     value: Optional[float] = None
     from_appliance: Optional[str] = None
     to_appliance: Optional[str] = None
@@ -161,6 +163,8 @@ def apply_campus_changes(campus: Campus, changes: list[CampusChange], catalog: d
     for c in changes:
         for room in scen.rooms:
             if c.room_id and room.id != c.room_id:
+                continue
+            if c.room_types and room.type not in c.room_types:
                 continue
             for ld in room.loads:
                 if c.load_id and ld.id != c.load_id:

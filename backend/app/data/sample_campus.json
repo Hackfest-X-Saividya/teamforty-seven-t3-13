@@ -62,6 +62,11 @@
     {"period": "2026-02", "quantity": 95}, {"period": "2026-03", "quantity": 130}, {"period": "2026-04", "quantity": 160},
     {"period": "2026-05", "quantity": 175}, {"period": "2026-06", "quantity": 140}, {"period": "2026-07", "quantity": 120},
     {"period": "2026-08", "quantity": 115}, {"period": "2026-09", "quantity": 105}, {"period": "2026-10", "quantity": 100}],
+  "electricity_bills": [
+    {"period": "2025-11", "quantity": 15800}, {"period": "2025-12", "quantity": 13900}, {"period": "2026-01", "quantity": 14200},
+    {"period": "2026-02", "quantity": 15100}, {"period": "2026-03", "quantity": 17600}, {"period": "2026-04", "quantity": 19800},
+    {"period": "2026-05", "quantity": 12400}, {"period": "2026-06", "quantity": 11900}, {"period": "2026-07", "quantity": 15600},
+    {"period": "2026-08", "quantity": 16400}, {"period": "2026-09", "quantity": 16100}, {"period": "2026-10", "quantity": 15700}],
   "canteen_lpg_log": [
     {"period": "2025-11", "quantity": 380}, {"period": "2025-12", "quantity": 300}, {"period": "2026-01", "quantity": 360},
     {"period": "2026-02", "quantity": 370}, {"period": "2026-03", "quantity": 380}, {"period": "2026-04", "quantity": 320},

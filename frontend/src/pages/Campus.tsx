@@ -24,7 +24,25 @@ function LineButton({ line, onOpen }: { line: EmissionLine; onOpen: (l: Emission
   );
 }
 
-function RoomRow({ r, n, max, onOpen }: { r: RoomResult; n: number; max: number; onOpen: (l: EmissionLine) => void }) {
+function MeasureCell({ roomId, loadId, onSaved }: { roomId: string; loadId: string; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [w, setW] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  if (!editing) return <button onClick={() => setEditing(true)} className="text-accent underline">Measured it?</button>;
+  return (
+    <form className="flex items-center gap-1" onSubmit={(e) => {
+      e.preventDefault();
+      api.measure(roomId, loadId, Number(w)).then(onSaved).catch((x: Error) => setErr(x.message));
+    }}>
+      <input autoFocus type="number" min={1} step="any" value={w} onChange={(e) => setW(e.target.value)} aria-label="Measured watts"
+        className="w-16 rounded border border-line bg-ink px-1 py-0.5" placeholder="W" />
+      <button type="submit" disabled={!(Number(w) > 0)} className="rounded border border-line px-1.5 py-0.5 disabled:opacity-40">Save</button>
+      {err && <span className="text-warn">{err}</span>}
+    </form>
+  );
+}
+
+function RoomRow({ r, n, max, onOpen, onChanged }: { r: RoomResult; n: number; max: number; onOpen: (l: EmissionLine) => void; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
   const t = tier(r.rank, n);
   return (
@@ -44,9 +62,9 @@ function RoomRow({ r, n, max, onOpen }: { r: RoomResult; n: number; max: number;
       </button>
       {open && (
         <div className="mb-4 ml-8 overflow-x-auto rounded-lg border border-line">
-          <table className="w-full min-w-[34rem] text-left text-xs">
+          <table className="w-full min-w-[40rem] text-left text-xs">
             <thead className="text-muted">
-              <tr><th className="p-2 font-normal">Load</th><th className="p-2 font-normal">Count × watts</th><th className="p-2 font-normal">Schedule</th><th className="p-2 text-right font-normal">kWh/yr</th><th className="p-2 text-right font-normal">CO2e/yr</th></tr>
+              <tr><th className="p-2 font-normal">Load</th><th className="p-2 font-normal">Count × watts</th><th className="p-2 font-normal">Schedule</th><th className="p-2 text-right font-normal">kWh/yr</th><th className="p-2 text-right font-normal">CO2e/yr</th><th className="p-2 font-normal">Meter reading</th></tr>
             </thead>
             <tbody className="divide-y divide-line">
               {r.loads.map((l) => {
@@ -61,6 +79,8 @@ function RoomRow({ r, n, max, onOpen }: { r: RoomResult; n: number; max: number;
                     <td className="p-2 text-muted">{l.hours_per_day} h/day × {l.days} days</td>
                     <td className="p-2 text-right tabular-nums">{Math.round(l.kwh).toLocaleString("en-IN")}</td>
                     <td className="p-2 text-right"><LineButton line={l.line} onOpen={onOpen} /></td>
+                    <td className="p-2">{l.line.provenance === "measured" ? <span className="text-muted">±{pct(l.line.band)}</span>
+                      : <MeasureCell roomId={r.id} loadId={l.load_id} onSaved={onChanged} />}</td>
                   </tr>
                 );
               })}
@@ -80,11 +100,10 @@ export default function CampusPage() {
   const [err, setErr] = useState<string | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
 
-  useEffect(() => {
-    Promise.all([api.campus(), api.predict()])
-      .then(([c, pred]) => { setName(c.campus.name); setYear(c.campus.year_label); setIsSample(c.is_sample); setP(pred); })
-      .catch((e: Error) => setErr(e.message));
-  }, []);
+  const load = () => Promise.all([api.campus(), api.predict()])
+    .then(([c, pred]) => { setName(c.campus.name); setYear(c.campus.year_label); setIsSample(c.is_sample); setP(pred); })
+    .catch((e: Error) => setErr(e.message));
+  useEffect(() => { load(); }, []);
 
   if (err) return <p className="p-8 text-center text-warn">Could not load the campus: {err}</p>;
   if (!p) return <p className="p-8 text-center text-muted">Loading…</p>;
@@ -134,9 +153,9 @@ export default function CampusPage() {
               {TIERS.map((t) => <span key={t.label} className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: t.color }} />{t.label}</span>)}
             </div>
             <ul className="mt-3 divide-y divide-line border-y border-line">
-              {p.rooms.map((r) => <RoomRow key={r.id} r={r} n={p.rooms.length} max={max} onOpen={open} />)}
+              {p.rooms.map((r) => <RoomRow key={r.id} r={r} n={p.rooms.length} max={max} onOpen={open} onChanged={load} />)}
             </ul>
-            <p className="mt-2 text-xs text-muted">Tap a room for its loads and schedule; tap any CO2e figure for the formula.</p>
+            <p className="mt-2 text-xs text-muted">Tap a room for its loads and schedule; tap any CO2e figure for the formula. Enter a meter reading to replace an assumed wattage: the load turns "measured" and its range narrows (±30% → ±5%).</p>
           </div>
           <div>
             <h2 className="font-serif text-2xl">By load type</h2>

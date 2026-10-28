@@ -3,8 +3,8 @@
 Carbon footprint tracker (Hack Fest 2026, PS-01). Read PROJECT_BRIEF.md in full first; it is the source of truth.
 
 ## Current stage
-- Done: Stages 0–3 (tags s0…s3-complete). Session B finished.
-- Next: Session C: Stage 4 (reconcile, target planner, measured-wattage override), 5 (reports), 6 (polish, v1-demo).
+- Done: Stages 0–4 (tags s0…s4-complete). Stage 4: engine reconcile.py, planner.py; data campus_actions.json; page Plan.
+- Next: Stage 5 (report page, CSV, methodology), then Stage 6 (polish, v1-demo).
 - Built: personal dashboard `/`, Progress, Trips, Actions, Campus, Simulator. S2/S3 files: engine trips, scenario, actions,
   history, campus; data actions.json, appliances.json, sample_campus.json (placeholders flagged); api/stage2.py, api/campus.py
 - Factors: 62 (grid FY23-24/24-25/25-26 official; LPG derived; metro, waste unverified, team decision 2026-10-28)

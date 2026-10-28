@@ -28,3 +28,8 @@
 - Tests: 64 passed, incl. the 60-fan vector inside campus_predict (7,920 kWh, 5,346 kg), AC hours change (room + campus), room sort, room-only change, LED swap leaves the baseline untouched, room upsert/validation.
 - Browser: AC 4 h → 136.81 t to 118.67 t; Server room −10.35 t (hand check: 15,330 kWh × 0.675).
 - Not done: floor-plan grid (optional in the brief).
+
+## Stage 4: Reconciliation and target planner (budget ~3h, actual ~0.1h wall clock, 14:22 to 14:27 IST)
+- Built: `reconcile` (gap %, configurable threshold default 15%, questions not findings), `reconcile_months`, campus action library (6, placeholders), `evaluate_campus_actions`, `plan_target` (greedy ₹/tonne, recompute, reachable/unreachable message), measured-wattage override endpoint + "Measured it?" UI, sample electricity bills. Page /campus/plan.
+- Tests: 74 passed, incl. gap above/below threshold, configurable threshold, reachable (10%) and unreachable (90%) targets, combined < naive sum in the plan, and the override (assumed ±30% → measured ±5%, flag removed, range narrower).
+- Browser: 4 flagged months; 40% target "NOT reachable … 22.5%"; seminar fans 75 W → 68 W measured, 5.35 t → 4.85 t.

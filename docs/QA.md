@@ -44,3 +44,12 @@
 7. Tick "Replace fluorescent tubes with LED". Expect the saving to grow; Hostel block A and Library drop.
 8. Pick "Computer lab", set desktop count to 20. Only Computer lab changes further.
 9. "Reset to baseline" returns to 0 kg saved.
+
+## Stage 4 (reconcile, planner, measured override)
+1. Open /campus/plan. Expect 12 monthly bars with a dashed predicted line; Mar, Apr (above) and May, Jun (below) outlined; whole period +3% within threshold.
+2. Each flagged month lists questions (ending in "?"), different for above vs below.
+3. Set the threshold to 25. Only Apr stays flagged.
+4. Planner at 20%: "Target of 20% reached with 5 action(s): 20.9% lower", steps in ₹/tonne order.
+5. Planner at 40%: red "NOT reachable … 22.5% lower".
+6. Change the campus price to 12. The ₹ columns change; CO2 does not.
+7. /campus → Seminar hall → fans "Measured it?" → 68 → Save. Row shows MEASURED, 60 × 68 W, 4.85 t, ±5%.

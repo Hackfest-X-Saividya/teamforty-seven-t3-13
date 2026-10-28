@@ -1,4 +1,4 @@
-import type { Appliance, Campus, CampusChange, CampusComparison, CampusPrediction, Factor, Footprint, HistoryResponse, PersonalInputs, Prices, RankResponse, SampleProfile, TripModeResult } from "./types";
+import type { PlanResponse, ReconcileResponse, Appliance, Campus, CampusChange, CampusComparison, CampusPrediction, Factor, Footprint, HistoryResponse, PersonalInputs, Prices, RankResponse, SampleProfile, TripModeResult } from "./types";
 
 async function json<T>(r: Response): Promise<T> {
   if (!r.ok) {
@@ -31,4 +31,10 @@ export const api = {
   predict: () => post("/api/campus/predict", {}).then((r) => json<CampusPrediction>(r)),
   compareCampus: (changes: CampusChange[], signal?: AbortSignal) =>
     post("/api/scenarios/compare", { changes }, signal).then((r) => json<CampusComparison>(r)),
+  reconcile: (threshold: number, signal?: AbortSignal) =>
+    post("/api/campus/reconcile", { threshold }, signal).then((r) => json<ReconcileResponse>(r)),
+  plan: (target_pct: number, tariff_inr_per_kwh: number | null, signal?: AbortSignal) =>
+    post("/api/campus/plan-target", { target_pct, tariff_inr_per_kwh }, signal).then((r) => json<PlanResponse>(r)),
+  measure: (roomId: string, loadId: string, watts: number) =>
+    post(`/api/campus/rooms/${roomId}/loads/${loadId}/measure`, { watts }).then((r) => json<{ watts: number }>(r)),
 };

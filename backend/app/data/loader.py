@@ -11,6 +11,7 @@ FACTORS_PATH = Path(__file__).with_name("factors.json")
 ACTIONS_PATH = Path(__file__).with_name("actions.json")
 APPLIANCES_PATH = Path(__file__).with_name("appliances.json")
 SAMPLE_CAMPUS_PATH = Path(__file__).with_name("sample_campus.json")
+CAMPUS_ACTIONS_PATH = Path(__file__).with_name("campus_actions.json")
 
 
 @lru_cache(maxsize=1)
@@ -46,3 +47,12 @@ def sample_campus() -> Campus:
             ld.setdefault("duty_cycle", app.duty_cycle)
             ld.setdefault("watts_provenance", "assumed")
     return Campus.model_validate(raw)
+
+
+@lru_cache(maxsize=1)
+def load_campus_actions() -> tuple[tuple, float]:
+    """Returns (campus action library, default tariff ₹/kWh). All numbers are unverified placeholders."""
+    from app.engine.planner import CampusAction
+    with open(CAMPUS_ACTIONS_PATH, encoding="utf-8") as fh:
+        raw = json.load(fh)
+    return tuple(CampusAction.model_validate(a) for a in raw["actions"]), raw["tariff_inr_per_kwh"]["value"]

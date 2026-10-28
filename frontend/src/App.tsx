@@ -5,6 +5,7 @@ import Trips from "./pages/Trips";
 import Actions from "./pages/Actions";
 import CampusPage from "./pages/Campus";
 import Simulator from "./pages/Simulator";
+import Plan from "./pages/Plan";
 
 const LINKS = [
   { to: "/", label: "Footprint" },
@@ -13,6 +14,7 @@ const LINKS = [
   { to: "/actions", label: "Actions" },
   { to: "/campus", label: "Campus" },
   { to: "/campus/simulator", label: "Simulator" },
+  { to: "/campus/plan", label: "Plan" },
 ];
 
 export default function App() {
@@ -35,6 +37,7 @@ export default function App() {
         <Route path="/actions" element={<Actions />} />
         <Route path="/campus" element={<CampusPage />} />
         <Route path="/campus/simulator" element={<Simulator />} />
+        <Route path="/campus/plan" element={<Plan />} />
         <Route path="*" element={<Personal />} />
       </Routes>
     </>

@@ -32,3 +32,7 @@ Each entry: what, why, and whether it deviates from the brief.
 28. **Campus scenario changes** are `set_hours`, `scale_hours`, `set_count`, `swap_appliance`, each optionally limited to a room, load or category. Baseline and scenario are both fully recomputed (`compare_campus`).
 29. **Diesel and LPG logs** are summed over the logged months (sample: 12 months, Nov 2025 to Oct 2026) and tagged scope 1. Electricity uses the date-aware grid factor for the campus's `on_date`.
 30. **Room colours** reuse the validated 3-step brass ramp (highest / middle / lowest third), always with a legend and the number beside each bar.
+31. **Monthly reconciliation** compares each bill with predicted-year ÷ 12. The page says so; the whole-period check is the fairer one.
+32. **Planner works on campus mode** with its own action library (`campus_actions.json`), greedy by ₹/tonne, ties broken by the bigger CO2 saving, recomputed after every pick, and skips actions that add nothing on top (overlap).
+33. **Measured override** = `POST /api/campus/rooms/{room}/loads/{load}/measure {watts}`; sets `watts_provenance: measured`, so the line's band goes from ±30% to ±5% (official grid factor) and the unverified flag goes.
+34. `CampusChange.room_types` added so an action can target, e.g., teaching rooms but not the server room.
