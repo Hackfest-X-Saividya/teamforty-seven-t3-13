@@ -36,3 +36,6 @@ Each entry: what, why, and whether it deviates from the brief.
 32. **Planner works on campus mode** with its own action library (`campus_actions.json`), greedy by ₹/tonne, ties broken by the bigger CO2 saving, recomputed after every pick, and skips actions that add nothing on top (overlap).
 33. **Measured override** = `POST /api/campus/rooms/{room}/loads/{load}/measure {watts}`; sets `watts_provenance: measured`, so the line's band goes from ±30% to ±5% (official grid factor) and the unverified flag goes.
 34. `CampusChange.room_types` added so an action can target, e.g., teaching rooms but not the server room.
+35. **Report covers both modes:** campus baseline + rooms, the planner at a 20% target (`/api/report?target_pct=`), the sample student's latest month and top 3 actions, then caveats and every placeholder. The placeholder list is read from the data files at request time so it can't go stale.
+36. **Printing** uses `@media print` to switch the colour tokens to a light paper palette, hide navigation and buttons, and print link URLs after source names.
+37. **CSV** has one row per emission line (campus loads, site fuel, personal lines) with formula, factor, quality, scope, provenance, band and source URL.

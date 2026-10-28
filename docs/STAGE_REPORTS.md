@@ -33,3 +33,8 @@
 - Built: `reconcile` (gap %, configurable threshold default 15%, questions not findings), `reconcile_months`, campus action library (6, placeholders), `evaluate_campus_actions`, `plan_target` (greedy ₹/tonne, recompute, reachable/unreachable message), measured-wattage override endpoint + "Measured it?" UI, sample electricity bills. Page /campus/plan.
 - Tests: 74 passed, incl. gap above/below threshold, configurable threshold, reachable (10%) and unreachable (90%) targets, combined < naive sum in the plan, and the override (assumed ±30% → measured ±5%, flag removed, range narrower).
 - Browser: 4 flagged months; 40% target "NOT reachable … 22.5%"; seminar fans 75 W → 68 W measured, 5.35 t → 4.85 t.
+
+## Stage 5: Reports and methodology (budget ~2h, actual ~0.05h wall clock, 14:27 to 14:29 IST)
+- Built: GET /api/report (bundle), GET /api/report.csv, GET /api/methodology (from factors.json + data files). Pages /report (print CSS, PDF + CSV buttons) and /methodology.
+- Tests: 77 passed (methodology lists exactly the shipped factor ids, all with links; report bundle; CSV has campus + personal rows with formulas).
+- PDF: headless Chrome `--print-to-pdf` of /report → 4 pages; page 1 rendered with `sips` and checked: white background, no nav/buttons, tables intact.

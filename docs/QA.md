@@ -53,3 +53,10 @@
 5. Planner at 40%: red "NOT reachable … 22.5% lower".
 6. Change the campus price to 12. The ₹ columns change; CO2 does not.
 7. /campus → Seminar hall → fans "Measured it?" → 68 → Save. Row shows MEASURED, 60 × 68 W, 4.85 t, ±5%.
+
+## Stage 5 (reports, methodology)
+1. Open /report. Expect sections 1–4: campus baseline with 12 rooms + diesel/LPG, proposed savings (20% target, 5 steps), sample student Oct 2026 with top 3 actions, caveats + placeholder table.
+2. Click "Print / save as PDF" in Chrome. Expect a white, 4-page PDF with no navigation or buttons and the SAMPLE notice on page 1.
+3. Click "Download CSV". Expect campusledger-report.csv with columns mode … formula; campus and personal rows.
+4. Open /methodology. Expect every factor (62) grouped by category, each with value, quality, scope and a source link; metro and waste show UNVERIFIED.
+5. The "Unverified placeholders" table at the bottom lists tariffs, action assumptions and appliance wattages.

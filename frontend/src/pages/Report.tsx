@@ -1,0 +1,126 @@
+import { useEffect, useState } from "react";
+import type { EmissionLine, PlanResponse, RankedAction, Summary } from "../types";
+import { CATEGORY_LABEL, inr, kg, monthLabel, pct } from "../format";
+
+interface Placeholder { group: string; name: string; value: string | number; note: string }
+interface ReportData {
+  is_sample: boolean;
+  campus: { name: string; year_label: string; kwh: number; summary: Summary; by_scope: Record<string, number>;
+    rooms: { name: string; type: string; kwh: number; kg: number; low: number; high: number }[]; site_lines: EmissionLine[] };
+  plan: PlanResponse;
+  personal: { period: string; all: Summary; verified_only: Summary; unverified_kg: number; lines: EmissionLine[]; top_actions: RankedAction[] };
+  placeholders: Placeholder[];
+  caveats: string[];
+}
+
+const th = "py-1.5 pr-3 text-left font-normal text-muted";
+const td = "py-1.5 pr-3 tabular-nums";
+
+function H2({ n, children }: { n: number; children: React.ReactNode }) {
+  return <h2 className="mt-10 font-serif text-2xl"><span className="text-muted">{n}.</span> {children}</h2>;
+}
+
+export default function Report() {
+  const [r, setR] = useState<ReportData | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    fetch("/api/report").then((x) => (x.ok ? x.json() : Promise.reject(new Error(`HTTP ${x.status}`)))).then(setR)
+      .catch((e: Error) => setErr(e.message));
+  }, []);
+  if (err) return <p className="p-8 text-center text-warn">Could not build the report: {err}</p>;
+  if (!r) return <p className="p-8 text-center text-muted">Building the report…</p>;
+  const c = r.campus;
+  const today = new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+
+  return (
+    <main className="mx-auto max-w-4xl px-4 pb-24 print:max-w-none print:px-0">
+      <div className="no-print mt-6 flex flex-wrap gap-3">
+        <button onClick={() => window.print()} className="rounded-md border border-accent px-3 py-1.5 text-sm text-accent">Print / save as PDF</button>
+        <a href="/api/report.csv" className="rounded-md border border-line px-3 py-1.5 text-sm hover:border-accent">Download CSV (every line)</a>
+      </div>
+
+      <header className="mt-8 border-b border-line pb-6">
+        <p className="text-xs uppercase tracking-[0.2em] text-muted">CampusLedger report · {today}</p>
+        <h1 className="mt-2 font-serif text-4xl">{c.name}</h1>
+        <p className="mt-1 text-sm text-muted">{c.year_label}</p>
+        {r.is_sample && <p className="mt-3 rounded border border-warn/60 px-3 py-2 text-sm text-warn">SAMPLE DATA: made-up campus and student for demonstration. Not real measurements.</p>}
+      </header>
+
+      <section className="print-avoid-break">
+        <H2 n={1}>Campus baseline</H2>
+        <p className="mt-2 text-sm">
+          Predicted <strong>{kg(c.summary.total_kg)} CO2e per year</strong> (illustrative range {kg(c.summary.low)} to {kg(c.summary.high)}),
+          from {Math.round(c.kwh).toLocaleString("en-IN")} kWh of electricity plus on-site fuel.
+          Scope 2 (electricity) {kg(c.by_scope["2"] ?? 0)}; scope 1 (diesel, LPG) {kg(c.by_scope["1"] ?? 0)}.
+          Measured inputs make up {pct(c.summary.provenance_share.measured)} of the total; the rest rests on assumed catalog wattages.
+        </p>
+      </section>
+
+      <section className="print-avoid-break mt-6 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead><tr className="border-b border-line"><th className={th}>#</th><th className={th}>Room</th><th className={`${th} text-right`}>kWh/yr</th><th className={`${th} text-right`}>CO2e/yr</th><th className={`${th} text-right`}>Range</th></tr></thead>
+          <tbody className="divide-y divide-line">
+            {c.rooms.map((x, i) => (
+              <tr key={x.name}><td className={td}>{i + 1}</td><td className="py-1.5 pr-3">{x.name}</td>
+                <td className={`${td} text-right`}>{Math.round(x.kwh).toLocaleString("en-IN")}</td><td className={`${td} text-right`}>{kg(x.kg)}</td>
+                <td className={`${td} text-right text-muted`}>{kg(x.low)} to {kg(x.high)}</td></tr>
+            ))}
+            {c.site_lines.map((l) => (
+              <tr key={l.activity_id}><td className={td}></td><td className="py-1.5 pr-3">{l.label} (scope 1)</td><td className={td}></td>
+                <td className={`${td} text-right`}>{kg(l.kg)}</td><td className={`${td} text-right text-muted`}>{kg(l.low)} to {kg(l.high)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-3 text-sm text-muted">By load type: {c.summary.by_category.map((x) => `${CATEGORY_LABEL[x.category] ?? x.category} ${pct(x.share)}`).join(" · ")}</p>
+      </section>
+
+      <section className="print-avoid-break">
+        <H2 n={2}>Proposed savings ({pct(r.plan.target_pct)} target)</H2>
+        <p className="mt-2 text-sm">{r.plan.message} That is {kg(r.plan.achieved_kg)} of {kg(r.plan.baseline_kg)} per year.</p>
+        <table className="mt-4 w-full text-sm">
+          <thead><tr className="border-b border-line"><th className={th}>Step</th><th className={th}>Action</th><th className={`${th} text-right`}>₹/tonne</th><th className={`${th} text-right`}>Combined</th></tr></thead>
+          <tbody className="divide-y divide-line">
+            {r.plan.steps.map((s, i) => (
+              <tr key={s.action_id}><td className={td}>{i + 1}</td><td className="py-1.5 pr-3">{s.label}</td>
+                <td className={`${td} text-right`}>{inr(s.inr_per_tonne)}</td><td className={`${td} text-right`}>{pct(s.combined_pct)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-2 text-xs text-muted">Combined = all actions up to that step, recomputed together (never added one by one). Negative ₹/tonne = the action saves money.</p>
+      </section>
+
+      <section className="print-avoid-break">
+        <H2 n={3}>Sample student, {monthLabel(r.personal.period)}</H2>
+        <p className="mt-2 text-sm">
+          {kg(r.personal.all.total_kg)} CO2e for the month (range {kg(r.personal.all.low)} to {kg(r.personal.all.high)});
+          {" "}{kg(r.personal.verified_only.total_kg)} without the unverified metro and waste factors.
+          Biggest source: {r.personal.all.biggest_source ? CATEGORY_LABEL[r.personal.all.biggest_source.category] : "none"}.
+        </p>
+        <table className="mt-4 w-full text-sm">
+          <thead><tr className="border-b border-line"><th className={th}>Top actions</th><th className={`${th} text-right`}>CO2e/yr</th><th className={`${th} text-right`}>₹/yr</th><th className={th}>Effort</th></tr></thead>
+          <tbody className="divide-y divide-line">
+            {r.personal.top_actions.map((a) => (
+              <tr key={a.id}><td className="py-1.5 pr-3">{a.label}</td><td className={`${td} text-right`}>{kg(a.co2_saved_kg_year)}</td>
+                <td className={`${td} text-right`}>{a.rupees_saved_year === null ? "not estimated" : inr(a.rupees_saved_year)}</td><td className="py-1.5">{a.effort}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <H2 n={4}>Assumptions and caveats</H2>
+        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">{r.caveats.map((x) => <li key={x}>{x}</li>)}</ul>
+        <h3 className="mt-6 text-sm font-medium">Unverified placeholders used above</h3>
+        <table className="mt-2 w-full text-xs">
+          <thead><tr className="border-b border-line"><th className={th}>Where</th><th className={th}>Item</th><th className={th}>Value</th></tr></thead>
+          <tbody className="divide-y divide-line">
+            {r.placeholders.map((p, i) => (
+              <tr key={i} className="print-avoid-break"><td className="py-1 pr-3 text-muted">{p.group}</td><td className="py-1 pr-3">{p.name}</td><td className="py-1 tabular-nums">{p.value}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-4 text-xs text-muted">Every emission factor, with its source link and year, is listed on the methodology page.</p>
+      </section>
+    </main>
+  );
+}

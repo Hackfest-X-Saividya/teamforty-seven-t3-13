@@ -29,3 +29,18 @@ body {
 
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Print: light paper palette, no navigation or buttons, sections kept whole. */
+@media print {
+  :root {
+    --color-ink: #ffffff; --color-panel: #ffffff; --color-line: #cfcac0;
+    --color-text: #111111; --color-muted: #4a4741; --color-accent: #6b4f12; --color-warn: #8a3b0c;
+  }
+  html { color-scheme: light; }
+  body { background: #fff; color: #111; font-size: 11pt; }
+  .no-print { display: none !important; }
+  .print-avoid-break { break-inside: avoid; }
+  a { color: inherit; text-decoration: none; }
+  a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 8pt; color: #4a4741; word-break: break-all; }
+  @page { margin: 14mm; }
+}
