@@ -3,8 +3,9 @@
 Carbon footprint tracker (Hack Fest 2026, PS-01). Read PROJECT_BRIEF.md in full first; it is the source of truth.
 
 ## Current stage
-- Done: Stage 0 (tag s0-complete)
-- Next: Stage 1 (engine + personal calculator), then Session A stops
+- Done: Stage 0 (s0-complete), Stage 1 (s1-complete). Session A finished.
+- Next: Session B, Stage 2 (progress, trips, actions), then Stage 3 (campus mode)
+- Personal mode: engine (lookup, emission, uncertainty, personal), SQLite sample profile (6 months), dashboard at `/`
 
 ## Rules (brief section 3, short form)
 1. Never invent numbers. Factors, wattages, tariffs, costs, bands come from the brief, an opened + cited source, or are `quality: "unverified"` and listed in docs/UNVERIFIED.md.
@@ -40,10 +41,14 @@ cd frontend && npm run dev
 ```
 
 ## Layout
-- `backend/app/engine/` pure calculation code, no I/O (factors.py = schema + validation)
-- `backend/app/data/` factors.json + loader.py (the only file reader for factors)
+- `backend/app/engine/` pure calculation code, no I/O: factors.py (schema), lookup.py (factor_for),
+  uncertainty.py (illustrative bands), emission.py (emission), personal.py (personal_footprint)
+- `backend/app/data/` factors.json, loader.py, sample_personal.json, seed.py (idempotent, runs at startup)
+- `backend/app/db.py` SQLModel tables (Profile, MonthlyRecord); DB path from CAMPUSLEDGER_DB
 - `backend/app/api/` FastAPI routers; `backend/app/main.py` also serves `frontend/dist`
-- `backend/tests/` pytest; `frontend/src/` React + Vite + TS + Tailwind v4 + Recharts
+- `backend/tests/` pytest (test_engine_vectors.py holds the brief 6.6 vectors)
+- `frontend/src/` React + Vite + TS + Tailwind v4 + Recharts: pages/Personal.tsx, components/ (DetailPanel,
+  ShareBar, BreakdownChart, InputsEditor, Badges), api.ts, types.ts (mirror of backend models)
 - `docs/` PLAN, DECISIONS, UNVERIFIED, DEPLOY, CREDITS, IDEAS, QA, STAGE_REPORTS
 
 ## Conventions

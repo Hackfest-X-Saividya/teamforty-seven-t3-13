@@ -13,3 +13,9 @@ Each entry: what, why, and whether it deviates from the brief.
 9. **CEA v20 link is dead** (404 on 2026-10-28). The FY 2023-24 value 0.727 is confirmed in CEA v22 Annexure I; the note on the factor says so. Source still cited as v20, per the brief.
 10. **Extra car rows.** The India GHG paper was opened and the full passenger-car table transcribed (adds LPG small car, Gypsy, sedan <2500, premium sedans/SUVs, maxi van, more diesel rows). All official, same source.
 11. **Single SQLite file**, path from `CAMPUSLEDGER_DB` (default `backend/campusledger.db`, git-ignored), re-seeded idempotently at startup.
+12. **Trips are monthly.** One-way km × 2 (return) × days per week × 52/12 weeks per month. 52/12 is a calendar convention, shown in every trip formula.
+13. **Occupancy** means everyone in the vehicle including the user (driver excluded for cabs is the user's call; the UI says "people sharing"). Cab deadhead km are not counted (noted on every car factor).
+14. **Personal edits are not saved in Stage 1.** The dashboard can edit a month and recalculates live through the API, but saving records is Stage 2 (`/api/history`). The banner says "edited, not saved".
+15. **Provenance bar colours:** a single brass ramp (brightest = measured), checked with the dataviz palette validator in ordinal mode on the dark surface (all checks pass). Unverified parts of category bars are hatched and labelled, never colour alone.
+16. **Seed is idempotent and does not overwrite** an existing sample profile. After changing `sample_personal.json`, delete `backend/campusledger.db` (Stage 6 adds a reset button).
+17. **Bill amount** is stored with the electricity input for context only; it is not used in any CO2 arithmetic.

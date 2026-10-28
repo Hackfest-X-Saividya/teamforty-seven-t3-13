@@ -1,0 +1,53 @@
+"""Idempotent seeding of SAMPLE data. Runs at every startup (free hosts may wipe the disk)."""
+import json
+from pathlib import Path
+
+from sqlmodel import select
+
+from app.db import MonthlyRecord, Profile, session
+from app.engine.personal import PersonalInputs
+
+SAMPLE_PERSONAL = Path(__file__).with_name("sample_personal.json")
+
+
+def sample_inputs() -> tuple[str, list[PersonalInputs]]:
+    raw = json.loads(SAMPLE_PERSONAL.read_text(encoding="utf-8"))
+    records = []
+    for m in raw["months"]:
+        trips = [dict(t, provenance="entered") for t in raw["commute"]]
+        cab = raw["cab"]
+        trips.append(dict(cab, days_per_week=m["cab_days"], provenance="entered"))
+        records.append(PersonalInputs.model_validate({
+            "period": m["period"],
+            "electricity": {"kwh": m["kwh"], "provenance": m["kwh_provenance"], "bill_amount_inr": m["bill_inr"]},
+            "trips": trips,
+            "fuels": [{"id": "lpg", "factor_id": "fuel_lpg", "quantity": m["lpg_kg"], "provenance": "entered"}],
+            "waste": {"kg": m["waste_kg"], "provenance": "assumed"},
+        }))
+    return raw["profile"]["name"], records
+
+
+def seed_personal(reset: bool = False) -> int:
+    """Create the sample profile once. With reset=True, replace it. Returns the profile id."""
+    name, records = sample_inputs()
+    with session() as s:
+        existing = s.exec(select(Profile).where(Profile.is_sample == True)).first()  # noqa: E712
+        if existing and not reset:
+            return existing.id
+        if existing:
+            for r in s.exec(select(MonthlyRecord).where(MonthlyRecord.profile_id == existing.id)):
+                s.delete(r)
+            s.delete(existing)
+            s.commit()
+        p = Profile(name=name, is_sample=True)
+        s.add(p)
+        s.commit()
+        s.refresh(p)
+        for rec in records:
+            s.add(MonthlyRecord(profile_id=p.id, period=rec.period, inputs_json=rec.model_dump_json(), is_sample=True))
+        s.commit()
+        return p.id
+
+
+def seed_all() -> None:
+    seed_personal()

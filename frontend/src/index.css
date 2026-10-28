@@ -21,3 +21,11 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
+
+/* Provenance ramp: one brass hue, brightest = most trustworthy (validated ordinal on #171a1d). */
+.prov-dot-measured, .prov-bg-measured { background: #e8cf98; }
+.prov-dot-entered, .prov-bg-entered { background: #b8975a; }
+.prov-dot-assumed, .prov-bg-assumed { background: #7a6440; }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

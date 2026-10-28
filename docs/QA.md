@@ -6,3 +6,15 @@
 3. Build the frontend and start uvicorn; open http://127.0.0.1:8000. Expect "CampusLedger" and "61 emission factors loaded".
 4. Open http://127.0.0.1:8000/api/factors. Expect JSON with `count: 61`.
 5. In factors.json, blank any `source_url` of an official factor and re-run pytest. Expect failures. Undo the edit.
+
+## Stage 1 (personal calculator)
+1. Open http://127.0.0.1:8000 on a phone-width window. Expect the SAMPLE DATA banner, month chips May–Oct 2026 with Oct selected.
+2. Oct 2026 total reads 114.6 kg with "illustrative range 107.7 kg to 121.5 kg" and "Includes 19.8 kg from unverified factors".
+3. Tap the total. Expect a panel listing the line amounts that add up to it and the root-sum-of-squares note.
+4. In "Every line", tap Electricity 81.7 kg. Expect formula "121 kWh × 0.675 kg CO2/kWh = 81.675 kg CO2", year used "latest published (FY 2025-26)", and a working CEA link.
+5. Tap Metro, LPG or Waste. Expect an UNVERIFIED flag, ±40%, and the source note.
+6. Turn off "Include unverified items". Expect the total to drop to 94.8 kg, those three lines dimmed "left out of total", hatched bar parts gone.
+7. The measured/entered/assumed bar stays at the top while scrolling; Oct shows Measured 71%.
+8. Tap a bar in "Where it comes from". Expect the formulas for that category.
+9. Edit → change Electricity to 242 kWh. Expect the total to become 196.3 kg within a second and the banner to say "edited, not saved". "Undo changes" restores 114.6 kg.
+10. Switch to May 2026. Expect different totals; the electricity factor note still says FY 2025-26 (latest published).
