@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 
-from app.api import factors, personal, stage2
+from app.api import campus, factors, personal, stage2
 from app.data.seed import seed_all
 from app.db import init_db
 
@@ -24,6 +24,7 @@ app = FastAPI(title="CampusLedger", lifespan=lifespan)
 app.include_router(factors.router)
 app.include_router(personal.router)
 app.include_router(stage2.router)
+app.include_router(campus.router)
 
 
 @app.get("/{path:path}", include_in_schema=False)

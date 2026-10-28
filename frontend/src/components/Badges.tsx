@@ -30,10 +30,10 @@ export function QualityFlag({ q }: { q: Quality }) {
   );
 }
 
-export function SampleBanner({ edited }: { edited: boolean }) {
+export function SampleBanner({ edited, what = "student profile" }: { edited: boolean; what?: string }) {
   return (
     <div role="note" className="border-b border-warn/40 bg-warn/10 px-4 py-2 text-center text-xs tracking-wide text-warn">
-      SAMPLE DATA{edited ? " (edited, not saved yet)" : ""}: a made-up student profile for demonstration, not a real person.
+      SAMPLE DATA{edited ? " (edited, not saved yet)" : ""}: a made-up {what} for demonstration, not real data.
     </div>
   );
 }

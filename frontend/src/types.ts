@@ -103,3 +103,16 @@ export interface RankResponse {
   ranked: RankedAction[]; top3: string[]; prices: Prices;
   combined: { action_ids: string[]; co2_saved_kg_year: number; rupees_saved_year: number | null; naive_sum_kg_year: number } | null;
 }
+
+export interface Appliance { id: string; label: string; category: string; watts: number; duty_cycle: number; quality: string; note: string }
+export interface Load { id: string; appliance_id: string; count: number; watts: number; watts_provenance: Provenance; duty_cycle: number; hours_per_day: number; calendar: string }
+export interface Room { id: string; name: string; type: string; loads: Load[] }
+export interface Campus { name: string; year_label: string; on_date: string; calendars: Record<string, number>; rooms: Room[] }
+export interface LoadResult { load_id: string; appliance_id: string; label: string; category: string; count: number; watts: number; hours_per_day: number; days: number; kwh: number; line: EmissionLine }
+export interface RoomResult { id: string; name: string; type: string; kwh: number; kg: number; low: number; high: number; rank: number; loads: LoadResult[] }
+export interface CampusPrediction { kwh: number; rooms: RoomResult[]; site_lines: EmissionLine[]; summary: Summary; by_scope: Record<string, number> }
+export interface CampusChange { op: string; room_id?: string; load_id?: string; category?: string; value?: number; from_appliance?: string; to_appliance?: string }
+export interface CampusComparison {
+  baseline_kg: number; scenario_kg: number; saved_kg: number; saved_pct: number; baseline_kwh: number; scenario_kwh: number;
+  rooms: { id: string; name: string; baseline_kg: number; scenario_kg: number; saved_kg: number }[];
+}

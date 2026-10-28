@@ -1,4 +1,4 @@
-import type { Factor, Footprint, HistoryResponse, PersonalInputs, Prices, RankResponse, SampleProfile, TripModeResult } from "./types";
+import type { Appliance, Campus, CampusChange, CampusComparison, CampusPrediction, Factor, Footprint, HistoryResponse, PersonalInputs, Prices, RankResponse, SampleProfile, TripModeResult } from "./types";
 
 async function json<T>(r: Response): Promise<T> {
   if (!r.ok) {
@@ -27,4 +27,8 @@ export const api = {
     post("/api/trips/compare", q, signal).then((r) => json<{ results: TripModeResult[]; notes: string[] }>(r)),
   rank: (q: { inputs: PersonalInputs; prices?: Prices; combine: string[] }, signal?: AbortSignal) =>
     post("/api/actions/rank", q, signal).then((r) => json<RankResponse>(r)),
+  campus: () => fetch("/api/campus").then((r) => json<{ campus: Campus; is_sample: boolean; catalog: Appliance[] }>(r)),
+  predict: () => post("/api/campus/predict", {}).then((r) => json<CampusPrediction>(r)),
+  compareCampus: (changes: CampusChange[], signal?: AbortSignal) =>
+    post("/api/scenarios/compare", { changes }, signal).then((r) => json<CampusComparison>(r)),
 };

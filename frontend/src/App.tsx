@@ -3,19 +3,23 @@ import Personal from "./pages/Personal";
 import History from "./pages/History";
 import Trips from "./pages/Trips";
 import Actions from "./pages/Actions";
+import CampusPage from "./pages/Campus";
+import Simulator from "./pages/Simulator";
 
 const LINKS = [
   { to: "/", label: "Footprint" },
   { to: "/history", label: "Progress" },
   { to: "/trips", label: "Trips" },
   { to: "/actions", label: "Actions" },
+  { to: "/campus", label: "Campus" },
+  { to: "/campus/simulator", label: "Simulator" },
 ];
 
 export default function App() {
   return (
     <>
       <div className="border-b border-line">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
           <NavLink to="/" className="shrink-0 font-serif text-lg">CampusLedger</NavLink>
           <nav className="no-scrollbar flex gap-4 overflow-x-auto text-sm">
             {LINKS.map((l) => (
@@ -29,6 +33,8 @@ export default function App() {
         <Route path="/history" element={<History />} />
         <Route path="/trips" element={<Trips />} />
         <Route path="/actions" element={<Actions />} />
+        <Route path="/campus" element={<CampusPage />} />
+        <Route path="/campus/simulator" element={<Simulator />} />
         <Route path="*" element={<Personal />} />
       </Routes>
     </>

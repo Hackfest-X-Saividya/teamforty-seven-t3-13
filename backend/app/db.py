@@ -31,6 +31,14 @@ class ActionMarker(SQLModel, table=True):
     is_sample: bool = False
 
 
+class CampusDoc(SQLModel, table=True):
+    """The campus inventory (rooms, loads, schedules, fuel logs) stored as one validated JSON document."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str
+    campus_json: str
+    is_sample: bool = False
+
+
 _engine = None
 
 

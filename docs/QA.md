@@ -33,3 +33,14 @@
 8. Change electricity price to 10. Expect the ₹ amounts for AC/LED/standby to rise; CO2 unchanged.
 9. Tick "Take the metro instead of cabs" and "Share cab rides". Expect "Together: 33.5 kg" and "one by one would claim 50.5 kg".
 10. On / (Footprint), Edit → change kWh → "Save to history". Then /history shows the new October bar.
+
+## Stage 3 (campus mode)
+1. Open /campus on a laptop. Expect the SAMPLE DATA banner, 136.81 t predicted per year (range 123.57 to 150.06 t), 1,79,659 kWh, scope 1 diesel 3.77 t and canteen LPG 11.78 t.
+2. Rooms are listed 1–12 from Server room (47.9 t) down to Classroom 102 (1.1 t), coloured by thirds with a legend.
+3. Tap "Seminar hall", then the fans' CO2e. Expect "60 × 75 W × 8 h × 220 days ÷ 1000 = 7,920 kWh … = 5,346 kg CO2".
+4. Every load shows ASSUMED and "! unverified W".
+5. Open /campus/simulator. Baseline = Proposed = 136.81 t.
+6. Move "AC hours per day" to 4. Expect proposed 118.67 t, saved 18.14 t; Server room 47.9 → 37.55 t at the top.
+7. Tick "Replace fluorescent tubes with LED". Expect the saving to grow; Hostel block A and Library drop.
+8. Pick "Computer lab", set desktop count to 20. Only Computer lab changes further.
+9. "Reset to baseline" returns to 0 kg saved.

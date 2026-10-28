@@ -3,11 +3,11 @@
 Carbon footprint tracker (Hack Fest 2026, PS-01). Read PROJECT_BRIEF.md in full first; it is the source of truth.
 
 ## Current stage
-- Done: Stage 0, 1, 2 (tags s0/s1/s2-complete).
-- Next: Stage 3 (campus mode), then Session B stops. Then Session C (stages 4, 5, 6).
-- Stage 2: engine trips.py, scenario.py, actions.py, history.py; data/actions.json (placeholders); api/stage2.py; pages History, Trips, Actions
-- Personal mode: engine (lookup, emission, uncertainty, personal), SQLite sample profile (6 months), dashboard at `/`
-- Factors: 62. Grid FY 2023-24/24-25/25-26 official; LPG derived; metro + waste unverified (team decision 2026-10-28)
+- Done: Stages 0–3 (tags s0…s3-complete). Session B finished.
+- Next: Session C: Stage 4 (reconcile, target planner, measured-wattage override), 5 (reports), 6 (polish, v1-demo).
+- Built: personal dashboard `/`, Progress, Trips, Actions, Campus, Simulator. S2/S3 files: engine trips, scenario, actions,
+  history, campus; data actions.json, appliances.json, sample_campus.json (placeholders flagged); api/stage2.py, api/campus.py
+- Factors: 62 (grid FY23-24/24-25/25-26 official; LPG derived; metro, waste unverified, team decision 2026-10-28)
 
 ## Rules (brief section 3, short form)
 1. Never invent numbers. Factors, wattages, tariffs, costs, bands come from the brief, an opened + cited source, or are `quality: "unverified"` and listed in docs/UNVERIFIED.md.
@@ -37,8 +37,7 @@ cd frontend && npm run typecheck && cd ..
 # build the UI, then run the single service on http://127.0.0.1:8000
 cd frontend && npm run build && cd ..
 cd backend && .venv/bin/python -m uvicorn app.main:app --port 8000
-
-# UI dev with hot reload (proxies /api to :8000)
+# UI dev with hot reload (proxies /api to :8000):
 cd frontend && npm run dev
 ```
 
@@ -58,4 +57,3 @@ cd frontend && npm run dev
   (e.g. `grid_india_fy2025_26`); `factor_for("grid_india", date)` picks the right one.
 - Units containing `vehicle-km` are divided by occupancy; `passenger-km` units are not.
 - Every engine result carries a formula string, scope, provenance, factor quality and a ± range.
-- Python 3.14 is in use locally (brief asks 3.11+). Frontend: Node 26, TypeScript 5.9.

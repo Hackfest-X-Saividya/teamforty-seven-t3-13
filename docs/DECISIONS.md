@@ -26,3 +26,9 @@ Each entry: what, why, and whether it deviates from the brief.
 22. **Cycling** removes two-wheeler trips ≤ 8 km from the footprint (cycling burns no fuel; this is not a factor we invented).
 23. **History split** = the first action marker's month. Before/after are plain averages of the months on each side, with a note that season and term also change usage.
 24. **Saving a month** writes to the sample profile (still flagged SAMPLE). There is no student login (brief rule 7), so there is one profile.
+25. **Campus stored as one JSON document** (`CampusDoc`), validated by the Pydantic `Campus` model (rooms → loads with their schedule). Simpler than four tables for a single sample campus; `POST /api/campus/rooms` adds or replaces one room.
+26. **Schedule = hours per day + a named calendar** (days per year). `campus_predict(campus, catalog, factors)` takes rooms, schedules and the term calendar together inside `Campus`, rather than three arguments as sketched in the brief.
+27. **Load provenance = wattage provenance.** Catalog watts are "assumed" (±30%), so the share bar shows most campus CO2e as assumed until Stage 4's measured override.
+28. **Campus scenario changes** are `set_hours`, `scale_hours`, `set_count`, `swap_appliance`, each optionally limited to a room, load or category. Baseline and scenario are both fully recomputed (`compare_campus`).
+29. **Diesel and LPG logs** are summed over the logged months (sample: 12 months, Nov 2025 to Oct 2026) and tagged scope 1. Electricity uses the date-aware grid factor for the campus's `on_date`.
+30. **Room colours** reuse the validated 3-step brass ramp (highest / middle / lowest third), always with a legend and the number beside each bar.

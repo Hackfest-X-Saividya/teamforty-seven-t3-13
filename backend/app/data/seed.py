@@ -4,7 +4,8 @@ from pathlib import Path
 
 from sqlmodel import select
 
-from app.db import ActionMarker, MonthlyRecord, Profile, session
+from app.data.loader import sample_campus
+from app.db import ActionMarker, CampusDoc, MonthlyRecord, Profile, session
 from app.engine.personal import PersonalInputs
 
 SAMPLE_PERSONAL = Path(__file__).with_name("sample_personal.json")
@@ -52,5 +53,20 @@ def seed_personal(reset: bool = False) -> int:
         return p.id
 
 
+def seed_campus(reset: bool = False) -> int:
+    with session() as s:
+        existing = s.exec(select(CampusDoc).where(CampusDoc.is_sample == True)).first()  # noqa: E712
+        if existing and not reset:
+            return existing.id
+        c = sample_campus()
+        doc = existing or CampusDoc(name=c.name, campus_json="", is_sample=True)
+        doc.campus_json = c.model_dump_json()
+        s.add(doc)
+        s.commit()
+        s.refresh(doc)
+        return doc.id
+
+
 def seed_all() -> None:
     seed_personal()
+    seed_campus()

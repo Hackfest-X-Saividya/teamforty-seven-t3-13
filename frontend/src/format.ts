@@ -15,6 +15,13 @@ export const CATEGORY_LABEL: Record<string, string> = {
   transport: "Travel",
   fuel: "Cooking & fuel",
   waste: "Waste",
+  fan: "Fans",
+  lighting: "Lighting",
+  ac: "Air conditioning",
+  computing: "Computers & projectors",
+  lab: "Lab equipment",
+  kitchen: "Kitchen & coolers",
+  server: "Servers",
 };
 
 export const SCOPE_TEXT: Record<number, string> = {

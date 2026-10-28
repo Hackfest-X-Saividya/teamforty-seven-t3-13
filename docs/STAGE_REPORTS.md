@@ -22,3 +22,9 @@
 - Tests: 56 passed, including overlapping pairs (cab→metro + share cab, AC + LED, bike→bus + cycle) where combined < naive sum, and independent actions adding up exactly.
 - Browser: Actions top 3 = AC 24 °C 98 kg ₹1,162 Easy, Cycle 92.9 kg Hard, LED 78.4 kg ₹929 Medium; Trips cab 72.8 kg/month at 12 km.
 - Unverified: tariff ₹8/kWh, LPG ₹60/kg, all saving % and capex (listed in UNVERIFIED.md).
+
+## Stage 3: Campus mode (budget ~5h, actual ~0.1h wall clock, 14:11 to 14:16 IST)
+- Built: `campus_predict` (per load, room, campus; diesel + LPG scope 1; rooms ranked), `apply_campus_changes`/`compare_campus`. Appliance catalog (10 items, all unverified placeholders). SAMPLE campus: 12 rooms, 12-month generator and canteen LPG logs. CampusDoc storage, idempotent seed. APIs: GET /api/campus, GET/POST /api/campus/rooms, POST /api/campus/predict, POST /api/scenarios/compare. Pages: Campus (totals, scope split, share bar, ranked colour-coded rooms with load/schedule drill-down, by load type) and Simulator (AC hours, fan time, LED swap, per-room counts and hours).
+- Tests: 64 passed, incl. the 60-fan vector inside campus_predict (7,920 kWh, 5,346 kg), AC hours change (room + campus), room sort, room-only change, LED swap leaves the baseline untouched, room upsert/validation.
+- Browser: AC 4 h → 136.81 t to 118.67 t; Server room −10.35 t (hand check: 15,330 kWh × 0.675).
+- Not done: floor-plan grid (optional in the brief).
