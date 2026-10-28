@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+/* One restrained palette, dark by default. One accent colour (a muted brass). */
+@theme {
+  --font-serif: "Fraunces", Georgia, serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --color-ink: #0f1113;
+  --color-panel: #171a1d;
+  --color-line: #2a2e33;
+  --color-text: #e8e6e1;
+  --color-muted: #9a9890;
+  --color-accent: #c9a96a;
+  --color-warn: #d98c5f;
+}
+
+html { color-scheme: dark; }
+body {
+  margin: 0;
+  background: var(--color-ink);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}

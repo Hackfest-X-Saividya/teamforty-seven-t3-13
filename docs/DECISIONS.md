@@ -1,0 +1,15 @@
+# Decisions
+
+Each entry: what, why, and whether it deviates from the brief.
+
+1. **Team OS assumed macOS/Linux** (the dev machine is macOS). Commands use `python -m` and npm scripts, no Makefile. Windows users swap `.venv/bin/python` for `.venv\Scripts\python`.
+2. **Python 3.14** is what is installed; all dependencies installed and tests pass on it. The brief asks for 3.11+, so this complies.
+3. **TypeScript 5.9 instead of 7.0** (the newest on npm). TS 7 is a rewrite; 5.9 is the safer choice for a 24-hour build.
+4. **Tailwind v4** with the `@tailwindcss/vite` plugin; theme colours live as CSS tokens in `frontend/src/index.css`.
+5. **frontend/dist is not committed.** It is built by `npm run build` (locally and on the host). FastAPI returns a 503 with a hint if it is missing.
+6. **Scope tags for personal mode.** Fuel per litre/kg (petrol, diesel, CNG, LPG) is scope 1; grid electricity is scope 2; per-km commute factors, metro and waste are scope 3. The brief lists "owned vehicles" under scope 1; for a student's commute we use per-km factors and tag them scope 3. Fuel entered in litres is scope 1.
+7. **Dated factors.** Factors that change by year share an id prefix and carry `valid_for`. `factor_for` rule (brief 6.3): a date inside a window uses that window; after the latest window uses the latest and says "latest published (FY 2025-26)". A date in a gap (FY 2024-25, not shipped) uses the most recent earlier factor and says so. A date before the earliest uses the earliest and says so.
+8. **Fuel factors rounded as in the brief.** The India GHG paper prints petrol 2.27193 and diesel 2.6444 kg CO2/L; we seed the brief's 2.272 and 2.644 (test vector 10 L diesel = 26.44 kg depends on it) and record the unrounded values in each factor's notes.
+9. **CEA v20 link is dead** (404 on 2026-10-28). The FY 2023-24 value 0.727 is confirmed in CEA v22 Annexure I; the note on the factor says so. Source still cited as v20, per the brief.
+10. **Extra car rows.** The India GHG paper was opened and the full passenger-car table transcribed (adds LPG small car, Gypsy, sedan <2500, premium sedans/SUVs, maxi van, more diesel rows). All official, same source.
+11. **Single SQLite file**, path from `CAMPUSLEDGER_DB` (default `backend/campusledger.db`, git-ignored), re-seeded idempotently at startup.

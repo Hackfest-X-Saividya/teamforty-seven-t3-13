@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "campusledger",
+      "runtimeExecutable": "/bin/sh",
+      "runtimeArgs": ["-c", "cd backend && .venv/bin/python -m uvicorn app.main:app --port 8000"],
+      "port": 8000
+    }
+  ]
+}

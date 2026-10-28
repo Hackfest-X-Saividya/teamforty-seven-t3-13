@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+backend/.venv/
+.pytest_cache/
+# Local database (re-created and re-seeded on startup)
+backend/*.db
+# Frontend
+frontend/node_modules/
+frontend/dist/
+# Secrets
+.env
+# OS
+.DS_Store
