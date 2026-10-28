@@ -7,7 +7,7 @@
 - Negative check: blanking factor #2's source_name/source_url → 3 failed, 15 passed; restored → 18 passed.
 - Unverified: LPG, metro (OECD LCA, life-cycle boundary), waste (UK DESNZ). Proposals in UNVERIFIED.md.
 
-## Stage 1: Engine and personal calculator (budget ~5h, actual ~0.55h wall clock, 13:31 to about 14:05 IST)
+## Stage 1: Engine and personal calculator (budget ~5h, actual ~0.15h wall clock, 13:31 to 13:39 IST)
 - Built: engine `factor_for` (date-aware, fallback notes), `emission` (formula, scope, labels, flags, ± band), illustrative uncertainty (larger-of rule, RSS total), `personal_footprint` (all vs verified-only views, categories, shares, top 3, provenance share). SQLite + idempotent seed of a SAMPLE profile with 6 months. `GET /api/personal/sample`, `POST /api/personal/calculate`. Mobile-first dashboard: total + range, biggest source, breakdown chart (hatched unverified), every-line list with badges, detail panel (formula, factor, source link, year, ±), sticky measured/entered/assumed bar, unverified toggle, inputs editor (live, not saved).
 - Tests: `pytest -q` → 42 passed (all six 6.6 vectors, lookup fallbacks, uncertainty rule, toggle, API). `npm run typecheck` clean.
 - Browser checks (in-app browser, 375 px and desktop): metro line panel shows formula + OECD link; toggle 114.6 kg → 94.8 kg; editing kWh 121 → 242 gives 196.3 kg (+121 × 0.675).
