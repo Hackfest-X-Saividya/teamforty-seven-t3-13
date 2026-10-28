@@ -2,10 +2,11 @@
 from collections import defaultdict
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import select
 
 from app.api.campus import stored_campus
+from app.auth import org_member
 from app.data.loader import load_campus_actions, load_catalog, load_factors, load_org_actions
 from app.db import OrgDoc, session
 from app.engine.actions import Prices, rank_actions
@@ -16,7 +17,7 @@ from app.engine.personal import summarise
 from app.engine.planner import plan_target
 from app.engine.reconcile import reconcile_months
 
-router = APIRouter(prefix="/api/org")
+router = APIRouter(prefix="/api/org", dependencies=[Depends(org_member)])
 LPG_PRICE_PLACEHOLDER = 60.0   # same placeholder as actions.json; offices rarely use LPG
 
 

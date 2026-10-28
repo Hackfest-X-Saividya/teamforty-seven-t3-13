@@ -3,10 +3,10 @@
 Carbon footprint tracker (Hack Fest 2026, PS-01). Read PROJECT_BRIEF.md in full first; it is the source of truth.
 
 ## Current stage
-- Done: Stages 0–6 (tags s0…s6-complete, v1-demo). FEATURE FREEZE: bug fixes only from here.
-- Merged into main: Stage 7 AI (backend/app/ai, off unless AI_ENABLED=1 + keys, see .env.example) and Stage 8 organization mode (engine/org.py, pages/org).
-- Pages: Footprint `/`, Progress, Trips, Actions, Campus, Simulator, Plan, Report, Method. Engine modules are listed in
-  docs/ARCHITECTURE.md; placeholder data files: actions.json, campus_actions.json, appliances.json
+- Done: Stages 0–8 (tags s0…s8-complete, v1-demo); Stage 7 AI is off unless AI_ENABLED=1 + keys. Freeze: fixes only.
+- Branch `redesign` (login overrides "no student login", DECISIONS 57–68): app/auth.py guards every campus/org endpoint;
+  api/me.py; engine routes/dashboard/rewards/transport.py; Shell.tsx, pages/personal, pages/campus. Demo logins:
+  docs/DEMO_ACCOUNTS.md. Tests run signed in (conftest override); mark `real_auth` to test access rules.
 - Factors: 62 (grid FY23-24/24-25/25-26 official; LPG derived; metro, waste unverified, team decision 2026-10-28)
 
 ## Rules (brief section 3, short form)
@@ -16,7 +16,7 @@ Carbon footprint tracker (Hack Fest 2026, PS-01). Read PROJECT_BRIEF.md in full 
 4. Report honestly: what was run, what it printed, what is untested.
 5. No GPL/unlicensed code copied. Credit patterns in docs/CREDITS.md.
 6. Never commit .env/keys. Never deploy or enter credentials.
-7. Privacy: no GPS, bank linking or student login.
+7. Privacy: no GPS or bank linking. Logins exist since the redesign (team decision 57); store the minimum.
 8. Build only the current stage. Extra ideas go to docs/IDEAS.md.
 9. Time-box: >30% over budget means stop and report.
 10-11. Stage gate: tests pass, app starts, "Done when" shown, commit tagged sN-complete.

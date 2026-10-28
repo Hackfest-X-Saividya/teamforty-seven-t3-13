@@ -23,6 +23,12 @@ Everything here is seeded as `quality: "unverified"` (or labelled "illustrative"
 | IoT part wattages (`app/ai/iot.json`) | Uno 0.25 W, ESP32 0.5 W, Pi 4 4 W, sensors 0.2 W, servo 1.5 W, LCD 0.2 W, soldering 40 W, bench PSU 10 W, laptop 45 W, 3D printer 120 W | placeholders | Not sourced. |
 | Office actions (`org_actions.json`) | AC timers −12%, LED −6% (₹1,20,000 / 5 yr), equipment off-hours −5% of kWh; waste segregation −30% | placeholders | Not sourced. |
 | Sample organisation (`sample_org.json`) | 24 months of kWh, generator and fleet diesel, fleet km, waste, business cab km; commute shares, distances, occupancy (1.2, 1.3) and working days (22, 21) | SAMPLE inputs; commute marked assumed | Made up for the demo. |
+| EcoPoints rules and garden stages (`habits.json`) | 10 / target, +5 all done, +2 per streak day (max 5 days); stages at 0, 30, 100, 250, 500, 900 points | app rules, not emissions numbers | Design choice for motivation. |
+| Short-leg threshold for "walk or cycle" suggestions | 3 km | placeholder | Not sourced. |
+| Sample routes and journeys (`sample_routes.json`) | 4 routes, distances, weekdays, 4 journey log entries, 5 days of targets | SAMPLE inputs | Made up for the demo, matching sample_personal.json. |
+| Sample transport (`sample_transport.json`) | campus: 3 routes (buses, km, trips, riders, seats, a 1,980 L fuel log, 3.8 km/L, 1.1 kWh/km), commute 2,400 people with mode shares and km; org: 1 contracted shuttle at 4.0 km/L | SAMPLE inputs | Made up for the demo. Fuel economy and kWh/km are user inputs in the app, not factors. |
+| Sample buildings | room → building names | SAMPLE labels | Made up. |
+| PNG (piped gas) | recorded in SCM, CO2 not calculated | missing factor | Needs a sourced per-SCM factor (or the bill's calorific value). |
 | Solar | not yet used | | |
 
 ## Resolved (team-approved 2026-10-28)

@@ -39,6 +39,7 @@ class Room(BaseModel):
     name: str
     type: str
     loads: list[Load]
+    building: str = "Main building"            # for building-level comparisons
 
 
 class FuelLogEntry(BaseModel):
@@ -75,6 +76,7 @@ class RoomResult(BaseModel):
     id: str
     name: str
     type: str
+    building: str = "Main building"
     kwh: float
     kg: float
     low: float
@@ -122,7 +124,7 @@ def campus_predict(campus: Campus, catalog: dict[str, Appliance], factors: Itera
                                       days=campus.calendars[ld.calendar], kwh=kwh, line=line))
             all_lines.append(line)
         s = summarise([r.line for r in results])
-        rooms.append(RoomResult(id=room.id, name=room.name, type=room.type, kwh=sum(r.kwh for r in results),
+        rooms.append(RoomResult(id=room.id, name=room.name, type=room.type, building=room.building, kwh=sum(r.kwh for r in results),
                                 kg=s.total_kg, low=s.low, high=s.high, rank=0, loads=results))
     rooms.sort(key=lambda r: r.kg, reverse=True)
     for i, r in enumerate(rooms, 1):

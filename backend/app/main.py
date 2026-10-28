@@ -6,7 +6,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 
 from app.ai import api as ai_api
-from app.api import campus, demo, factors, org, personal, report, stage2
+from app import auth
+from app.api import campus, demo, factors, me, org, personal, report, stage2, transport
 from app.data.seed import seed_all
 from app.db import init_db
 
@@ -22,7 +23,10 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="CampusLedger", lifespan=lifespan)
+app.include_router(auth.router)
 app.include_router(factors.router)
+app.include_router(me.router)
+app.include_router(transport.router)
 app.include_router(personal.router)
 app.include_router(stage2.router)
 app.include_router(campus.router)

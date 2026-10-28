@@ -10,9 +10,9 @@ import { Card, PageHeader } from "../components/ui";
 
 // Same validated brass ramp as the provenance bar: brightest = highest CO2 third.
 const TIERS = [
-  { label: "Highest third", color: "#e8cf98" },
-  { label: "Middle third", color: "#b8975a" },
-  { label: "Lowest third", color: "#7a6440" },
+  { label: "Highest third", color: "var(--ramp-1)" },
+  { label: "Middle third", color: "var(--ramp-2)" },
+  { label: "Lowest third", color: "var(--ramp-3)" },
 ];
 const tier = (rank: number, n: number) => TIERS[Math.min(2, Math.floor(((rank - 1) / n) * 3))];
 

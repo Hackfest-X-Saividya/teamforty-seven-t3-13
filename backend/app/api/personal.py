@@ -1,6 +1,7 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import select
 
+from app.auth import Principal, current_user
 from app.data.loader import load_factors
 from app.db import MonthlyRecord, Profile, session
 from app.engine.personal import Footprint, PersonalInputs, personal_footprint
@@ -17,11 +18,10 @@ def calculate(inputs: PersonalInputs) -> Footprint:
 
 
 @router.get("/sample")
-def sample() -> dict:
+def sample(who: Principal = Depends(current_user)) -> dict:
+    """The signed-in user's own months (the demo student's are the SAMPLE months)."""
     with session() as s:
-        p = s.exec(select(Profile).where(Profile.is_sample == True)).first()  # noqa: E712
-        if p is None:
-            raise HTTPException(status_code=404, detail="sample profile not seeded")
+        p = s.get(Profile, who.profile_id)
         recs = s.exec(select(MonthlyRecord).where(MonthlyRecord.profile_id == p.id).order_by(MonthlyRecord.period)).all()
         return {
             "profile": {"id": p.id, "name": p.name, "is_sample": p.is_sample},

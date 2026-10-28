@@ -54,13 +54,13 @@ export default function IotPlanner() {
                 <XAxis type="number" hide />
                 <YAxis type="category" dataKey="label" width={170} tickLine={false} axisLine={false} tick={{ fill: "var(--color-muted)", fontSize: 11 }} />
                 <Bar dataKey="kgv" radius={4} isAnimationActive={false} className="cursor-pointer" onClick={(d) => setDetail({ kind: "line", line: (d as unknown as { payload: Row }).payload.line })}>
-                  {data.map((d) => <Cell key={d.label} fill={d.group === "room" ? "#7a6440" : "#e8cf98"} />)}
+                  {data.map((d) => <Cell key={d.label} fill={d.group === "room" ? "var(--ramp-3)" : "var(--ramp-1)"} />)}
                   <LabelList dataKey="text" position="right" fill="var(--color-text)" fontSize={11} />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <p className="mt-2 text-xs text-muted"><span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: "#e8cf98" }} />your bench <span className="ml-3 mr-1 inline-block h-2 w-2 rounded-full" style={{ background: "#7a6440" }} />the room · {res?.note} Tap a bar for its formula.</p>
+          <p className="mt-2 text-xs text-muted"><span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: "var(--ramp-1)" }} />your bench <span className="ml-3 mr-1 inline-block h-2 w-2 rounded-full" style={{ background: "var(--ramp-3)" }} />the room · {res?.note} Tap a bar for its formula.</p>
         </div>
       </div>
       <DetailPanel detail={detail} onClose={() => setDetail(null)} />

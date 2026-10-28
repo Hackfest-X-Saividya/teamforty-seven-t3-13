@@ -36,6 +36,14 @@ def _apply_one(inp: PersonalInputs, c: Change) -> PersonalInputs:
         for f in inp.fuels:
             if f.factor_id == p["factor_id"]:
                 f.quantity *= (1 - p["fraction"])
+    elif c.type == "set_trip":
+        # What-if simulator: change one trip's distance, mode, sharing or days (only the keys given).
+        for t in inp.trips:
+            if t.id == p["trip_id"]:
+                for k in ("mode", "factor_id", "one_way_km", "occupancy", "days_per_week"):
+                    if k in p:
+                        setattr(t, k, p[k])
+        inp.trips = [t for t in inp.trips if not (t.id == p["trip_id"] and p.get("mode") in ("walk", "cycle"))]
     elif c.type == "scale_waste" and inp.waste:
         inp.waste.kg *= (1 - p["fraction"])
     elif c.type not in {"scale_electricity", "scale_waste"}:

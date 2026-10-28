@@ -2,10 +2,11 @@
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlmodel import select
 
+from app.auth import Principal, current_user
 from app.data.loader import load_actions, load_factors
 from app.db import ActionMarker, MonthlyRecord, Profile, session
 from app.engine.actions import Prices, RankedAction, evaluate, rank_actions
@@ -18,18 +19,15 @@ router = APIRouter(prefix="/api")
 DEFAULT_TRIP_MODES = ["car_petrol_hatchback_lt1400", "auto_cng", "twowheeler_motorcycle_lt125", "bus_intracity", "metro_india"]
 
 
-def _sample_profile(s) -> Profile:
-    p = s.exec(select(Profile).where(Profile.is_sample == True)).first()  # noqa: E712
-    if p is None:
-        raise HTTPException(status_code=404, detail="sample profile not seeded")
-    return p
+def _profile(s, who: Principal) -> Profile:
+    return s.get(Profile, who.profile_id)
 
 
 @router.get("/history")
-def history(split: Optional[str] = None, verified_only: bool = False) -> dict:
+def history(split: Optional[str] = None, verified_only: bool = False, who: Principal = Depends(current_user)) -> dict:
     factors = load_factors()
     with session() as s:
-        p = _sample_profile(s)
+        p = _profile(s, who)
         recs = s.exec(select(MonthlyRecord).where(MonthlyRecord.profile_id == p.id).order_by(MonthlyRecord.period)).all()
         markers = s.exec(select(ActionMarker).where(ActionMarker.profile_id == p.id).order_by(ActionMarker.period)).all()
     fps = [personal_footprint(PersonalInputs.model_validate_json(r.inputs_json), factors) for r in recs]
@@ -51,10 +49,10 @@ class SaveMonth(BaseModel):
 
 
 @router.post("/history")
-def save_month(body: SaveMonth) -> dict:
-    """Create or replace one month of the (sample) profile."""
+def save_month(body: SaveMonth, who: Principal = Depends(current_user)) -> dict:
+    """Create or replace one month of the signed-in user's profile."""
     with session() as s:
-        p = _sample_profile(s)
+        p = _profile(s, who)
         rec = s.exec(select(MonthlyRecord).where(MonthlyRecord.profile_id == p.id,
                                                  MonthlyRecord.period == body.inputs.period)).first()
         if rec is None:
@@ -71,11 +69,11 @@ class MarkerIn(BaseModel):
 
 
 @router.post("/history/markers")
-def add_marker(m: MarkerIn) -> dict:
+def add_marker(m: MarkerIn, who: Principal = Depends(current_user)) -> dict:
     if m.action_id not in {a.id for a in load_actions()[0]}:
         raise HTTPException(status_code=422, detail="unknown action")
     with session() as s:
-        p = _sample_profile(s)
+        p = _profile(s, who)
         s.add(ActionMarker(profile_id=p.id, action_id=m.action_id, period=m.period, is_sample=p.is_sample))
         s.commit()
     return {"added": m.action_id}

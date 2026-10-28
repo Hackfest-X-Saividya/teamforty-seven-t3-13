@@ -109,7 +109,7 @@ export interface Load { id: string; appliance_id: string; count: number; watts: 
 export interface Room { id: string; name: string; type: string; loads: Load[] }
 export interface Campus { name: string; year_label: string; on_date: string; calendars: Record<string, number>; rooms: Room[] }
 export interface LoadResult { load_id: string; appliance_id: string; label: string; category: string; count: number; watts: number; hours_per_day: number; days: number; kwh: number; line: EmissionLine }
-export interface RoomResult { id: string; name: string; type: string; kwh: number; kg: number; low: number; high: number; rank: number; loads: LoadResult[] }
+export interface RoomResult { id: string; name: string; type: string; building?: string; kwh: number; kg: number; low: number; high: number; rank: number; loads: LoadResult[] }
 export interface CampusPrediction { kwh: number; rooms: RoomResult[]; site_lines: EmissionLine[]; summary: Summary; by_scope: Record<string, number> }
 export interface CampusChange { op: string; room_id?: string; load_id?: string; category?: string; value?: number; from_appliance?: string; to_appliance?: string }
 export interface CampusComparison {
@@ -126,3 +126,35 @@ export interface PlanResponse {
   actions: CampusActionResult[]; tariff_inr_per_kwh: number; default_tariff: number;
   library: { id: string; assumptions: { name: string; value: number; unit: string; note: string }[] }[];
 }
+
+// ---- Accounts, personal dashboard, routes, targets, transport (redesign) ----
+export type Mode = "personal" | "campus" | "organization";
+export interface MembershipOut { kind: "campus" | "organization"; institution_id: number; institution_name: string; role: "member" | "admin"; doc_id: number; is_sample: boolean }
+export interface Principal { user_id: number; email: string; name: string; profile_id: number; is_sample: boolean; memberships: Partial<Record<"campus" | "organization", MembershipOut>> }
+export interface InstitutionOut { id: number; kind: "campus" | "organization"; name: string; email_domains: string[]; is_sample: boolean }
+
+export type View = "daily" | "weekly" | "monthly";
+export type CatStatus = "measured" | "entered" | "estimated" | "pro_rated" | "predicted" | "from_routes" | "no_data";
+export interface Leg { mode: string; factor_id?: string | null; km: number; occupancy?: number }
+export interface Route { id: string; name: string; origin?: string; destination?: string; outbound: Leg[]; return_legs?: Leg[] | null; weekdays: number[]; frequency?: "weekly" | "alternate_weeks"; starts?: string | null; exceptions: string[] }
+export interface RouteBook { routes: Route[]; holidays: string[] }
+export type JourneyStatus = "expected" | "confirmed" | "corrected" | "not_taken" | "exception";
+export interface Journey { route_id: string; name: string; day: string; status: JourneyStatus; kg: number; legs: { direction: "outbound" | "return"; leg: Leg; kg: number; line: EmissionLine | null }[] }
+export interface CategoryResult { key: "travel" | "electricity" | "cooking_gas" | "waste"; label: string; kg: number; low: number; high: number; status: CatStatus; basis: string; lines: EmissionLine[]; notes: string[] }
+export interface DashWindow { window: { view: View; start: string; end: string; label: string }; total_kg: number; low: number; high: number; categories: CategoryResult[]; provenance_share: Record<Provenance, number>; predicted_share: number; journeys: Journey[] }
+export interface Dashboard { has_data: boolean; is_sample: boolean; current: DashWindow; previous: { label: string; total_kg: number }; baseline_kg: number | null; baseline_note: string; trend: { label: string; start: string; total_kg: number; by_category: Record<string, number> }[] }
+
+export interface Suggestion { habit_id: string; target_key: string; label: string; category: string; est_kg: number; basis: string; quality: string; done_last_7: number }
+export interface SelectedTarget { id: number; target_key: string; habit_id: string; label: string; category: string; est_kg: number; completed: boolean }
+export interface Garden { stage: number; name: string; points: number; next_at: number | null; progress: number; unlocked: string[] }
+export interface Targets { day: string; rules: Record<string, number | string>; note: string; suggestions: Suggestion[]; selected: SelectedTarget[]; points: { total: number; today: number; streak_days: number; breakdown: string[] }; garden: Garden; stages: { points: number; name: string; unlock: string }[]; points_delta?: number }
+
+export interface WhatIfBase { has_data: boolean; period?: string; trips?: { id: string; label: string; mode: string; factor_id: string; one_way_km: number; days_per_week: number; occupancy: number }[]; trips_from?: string; kwh?: number; lpg_kg?: number; waste_kg?: number; prices?: Record<string, { value: number; note: string }> }
+export interface WhatIfResult { series: { period: string; baseline_kg: number; proposed_kg: number; baseline_low: number; baseline_high: number; proposed_low: number; proposed_high: number; rupees_saved: number }[]; baseline_kg: number; proposed_kg: number; saved_kg: number; saved_pct: number; rupees_saved: number; trips_from: string; assumptions: string[] }
+
+export interface InputsResponse { months: { period: string; is_sample: boolean; inputs: PersonalInputs; total_kg: number; lines: { id: string; kg: number; formula: string; provenance: Provenance; quality: Quality; source: string; url: string }[] }[]; png: { period: string; scm: number; provenance: Provenance }[]; png_note: string }
+
+export interface BusRoute { id: string; name: string; vehicle_type: "diesel" | "cng" | "electric"; vehicle_label: string; ownership: "owned" | "contracted"; buses: number; km_per_trip: number; trips_per_day: number; days_per_month: number; riders_per_trip: number; seats?: number | null; km_per_unit?: number | null; kwh_per_km?: number | null; logged_fuel_per_month?: number | null; schedule: string; provenance: Provenance }
+export interface RouteResult { id: string; name: string; vehicle_type: string; vehicle_label: string; buses: number; vehicle_km: number; energy: number; energy_unit: string; energy_basis: string; kg: number; low: number; high: number; per_bus_kg: number | null; passenger_trips: number; per_passenger_trip_kg: number | null; per_passenger_km_kg: number | null; occupancy_pct: number | null; line: EmissionLine | null; schedule: string; notes: string[] }
+export interface TransportResult { month_label: string; routes: RouteResult[]; commute_lines: EmissionLine[]; fleet_kg: number; commute_kg: number; total_kg: number; by_scope: Record<string, number> }
+export interface TransportView { transport: { routes: BusRoute[]; commute: { headcount: number; working_days_per_month: number; modes: { label: string; factor_id: string; share: number; avg_one_way_km: number; occupancy?: number }[]; provenance: Provenance; note: string } | null }; result: TransportResult; can_edit: boolean; note: string }

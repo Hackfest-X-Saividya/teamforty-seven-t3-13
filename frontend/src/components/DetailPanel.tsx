@@ -6,7 +6,29 @@ import { ProvenanceBadge, QualityFlag } from "./Badges";
 export type Detail =
   | { kind: "line"; line: EmissionLine }
   | { kind: "total"; summary: Summary; lines: EmissionLine[]; includeUnverified: boolean }
-  | { kind: "category"; category: string; lines: EmissionLine[] };
+  | { kind: "category"; category: string; lines: EmissionLine[] }
+  | { kind: "lines"; title: string; period: string; lines: EmissionLine[] };
+
+function LinesDetail({ period, lines }: { period: string; lines: EmissionLine[] }) {
+  const total = lines.reduce((s, l) => s + l.kg, 0);
+  return (
+    <>
+      <p className="font-serif text-3xl">{kg(total)} <span className="text-base text-muted">CO2e · {period}</span></p>
+      <ul className="mt-4 space-y-4">
+        {lines.map((l) => (
+          <li key={l.activity_id} className="text-sm">
+            <div className="flex justify-between gap-3"><span>{l.label}</span><span className="tabular-nums">{kg(l.kg)}</span></div>
+            <div className="mt-1 flex flex-wrap gap-2"><ProvenanceBadge p={l.provenance} /><QualityFlag q={l.factor.quality} /></div>
+            <p className="mt-1.5 rounded-md bg-ink p-2 font-mono text-xs leading-relaxed text-muted break-words">{l.formula}</p>
+            <p className="mt-1 text-xs text-muted">Factor: {l.factor.label}, {l.factor.value} {l.factor.unit} ·{" "}
+              {l.factor.source_url ? <a className="text-accent underline" href={l.factor.source_url} target="_blank" rel="noreferrer">{l.factor.source_name}</a> : l.factor.source_name}
+              {l.factor.period_note ? ` · ${l.factor.period_note}` : ""}</p>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 
 function LineDetail({ line }: { line: EmissionLine }) {
   const f = line.factor;
@@ -95,12 +117,13 @@ export function DetailPanel({ detail, onClose }: { detail: Detail | null; onClos
   const title =
     detail.kind === "line" ? detail.line.label
       : detail.kind === "total" ? "Total this month"
-        : CATEGORY_LABEL[detail.category] ?? detail.category;
+        : detail.kind === "lines" ? detail.title
+          : CATEGORY_LABEL[detail.category] ?? detail.category;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={title}>
-      <button aria-label="Close" className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="relative max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-line bg-panel p-6 sm:rounded-2xl">
+      <button aria-label="Close" className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="rise relative max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-line bg-panel p-6 shadow-[var(--shadow-lift)] sm:rounded-3xl">
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 className="font-serif text-xl">{title}</h2>
           <button onClick={onClose} className="rounded-md px-2 py-1 text-muted hover:text-text" aria-label="Close panel">✕</button>
@@ -108,6 +131,7 @@ export function DetailPanel({ detail, onClose }: { detail: Detail | null; onClos
         {detail.kind === "line" && <LineDetail line={detail.line} />}
         {detail.kind === "total" && <TotalDetail {...detail} />}
         {detail.kind === "category" && <CategoryDetail {...detail} />}
+        {detail.kind === "lines" && <LinesDetail {...detail} />}
       </div>
     </div>
   );

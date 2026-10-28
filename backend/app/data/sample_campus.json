@@ -6,53 +6,53 @@
   "calendars": {"academic": 220, "hostel": 300, "all_year": 365},
   "fuel_provenance": "measured",
   "rooms": [
-    {"id": "cr101", "name": "Classroom 101", "type": "classroom", "loads": [
+    {"id": "cr101", "building": "Academic block", "name": "Classroom 101", "type": "classroom", "loads": [
       {"id": "fans", "appliance_id": "ceiling_fan", "count": 8, "hours_per_day": 8},
       {"id": "lights", "appliance_id": "tube_fluorescent", "count": 10, "hours_per_day": 8},
       {"id": "proj", "appliance_id": "projector", "count": 1, "hours_per_day": 4}]},
-    {"id": "cr102", "name": "Classroom 102", "type": "classroom", "loads": [
+    {"id": "cr102", "building": "Academic block", "name": "Classroom 102", "type": "classroom", "loads": [
       {"id": "fans", "appliance_id": "ceiling_fan", "count": 8, "hours_per_day": 8},
       {"id": "lights", "appliance_id": "led_tube", "count": 10, "hours_per_day": 8},
       {"id": "proj", "appliance_id": "projector", "count": 1, "hours_per_day": 4}]},
-    {"id": "cr201", "name": "Classroom 201 (AC)", "type": "classroom", "loads": [
+    {"id": "cr201", "building": "Academic block", "name": "Classroom 201 (AC)", "type": "classroom", "loads": [
       {"id": "ac", "appliance_id": "split_ac_1_5t", "count": 2, "hours_per_day": 7},
       {"id": "lights", "appliance_id": "tube_fluorescent", "count": 12, "hours_per_day": 8},
       {"id": "proj", "appliance_id": "projector", "count": 1, "hours_per_day": 4}]},
-    {"id": "seminar", "name": "Seminar hall", "type": "hall", "loads": [
+    {"id": "seminar", "building": "Academic block", "name": "Seminar hall", "type": "hall", "loads": [
       {"id": "fans", "appliance_id": "ceiling_fan", "count": 60, "hours_per_day": 8},
       {"id": "lights", "appliance_id": "tube_fluorescent", "count": 20, "hours_per_day": 6}]},
-    {"id": "iotlab", "name": "IoT lab", "type": "lab", "loads": [
+    {"id": "iotlab", "building": "Labs block", "name": "IoT lab", "type": "lab", "loads": [
       {"id": "pcs", "appliance_id": "desktop_pc", "count": 20, "hours_per_day": 7},
       {"id": "benches", "appliance_id": "iot_bench", "count": 15, "hours_per_day": 5},
       {"id": "ac", "appliance_id": "split_ac_1_5t", "count": 2, "hours_per_day": 7},
       {"id": "lights", "appliance_id": "led_tube", "count": 12, "hours_per_day": 8}]},
-    {"id": "complab", "name": "Computer lab", "type": "lab", "loads": [
+    {"id": "complab", "building": "Labs block", "name": "Computer lab", "type": "lab", "loads": [
       {"id": "pcs", "appliance_id": "desktop_pc", "count": 40, "hours_per_day": 7},
       {"id": "ac", "appliance_id": "split_ac_1_5t", "count": 4, "hours_per_day": 7},
       {"id": "lights", "appliance_id": "led_tube", "count": 16, "hours_per_day": 8}]},
-    {"id": "library", "name": "Library", "type": "library", "loads": [
+    {"id": "library", "building": "Library and admin", "name": "Library", "type": "library", "loads": [
       {"id": "fans", "appliance_id": "ceiling_fan", "count": 20, "hours_per_day": 10},
       {"id": "lights", "appliance_id": "tube_fluorescent", "count": 30, "hours_per_day": 10},
       {"id": "ac", "appliance_id": "split_ac_1_5t", "count": 2, "hours_per_day": 10},
       {"id": "pcs", "appliance_id": "desktop_pc", "count": 6, "hours_per_day": 10}]},
-    {"id": "staff", "name": "Staff room", "type": "office", "loads": [
+    {"id": "staff", "building": "Library and admin", "name": "Staff room", "type": "office", "loads": [
       {"id": "fans", "appliance_id": "ceiling_fan", "count": 6, "hours_per_day": 8},
       {"id": "ac", "appliance_id": "split_ac_1_5t", "count": 1, "hours_per_day": 6},
       {"id": "lights", "appliance_id": "tube_fluorescent", "count": 6, "hours_per_day": 8},
       {"id": "pcs", "appliance_id": "desktop_pc", "count": 8, "hours_per_day": 7}]},
-    {"id": "hostel_a", "name": "Hostel block A", "type": "hostel", "loads": [
+    {"id": "hostel_a", "building": "Hostel A", "name": "Hostel block A", "type": "hostel", "loads": [
       {"id": "fans", "appliance_id": "ceiling_fan", "count": 120, "hours_per_day": 10, "calendar": "hostel"},
       {"id": "lights", "appliance_id": "tube_fluorescent", "count": 120, "hours_per_day": 6, "calendar": "hostel"},
       {"id": "coolers", "appliance_id": "water_cooler", "count": 4, "hours_per_day": 12, "calendar": "hostel"}]},
-    {"id": "canteen", "name": "Canteen", "type": "canteen", "loads": [
+    {"id": "canteen", "building": "Canteen", "name": "Canteen", "type": "canteen", "loads": [
       {"id": "fridges", "appliance_id": "commercial_fridge", "count": 3, "hours_per_day": 24, "calendar": "all_year"},
       {"id": "fans", "appliance_id": "ceiling_fan", "count": 10, "hours_per_day": 9},
       {"id": "lights", "appliance_id": "tube_fluorescent", "count": 12, "hours_per_day": 9},
       {"id": "cooler", "appliance_id": "water_cooler", "count": 2, "hours_per_day": 10}]},
-    {"id": "server", "name": "Server room", "type": "server", "loads": [
+    {"id": "server", "building": "Labs block", "name": "Server room", "type": "server", "loads": [
       {"id": "racks", "appliance_id": "server_rack", "count": 3, "hours_per_day": 24, "calendar": "all_year"},
       {"id": "ac", "appliance_id": "split_ac_1_5t", "count": 2, "hours_per_day": 24, "calendar": "all_year"}]},
-    {"id": "admin", "name": "Admin office", "type": "office", "loads": [
+    {"id": "admin", "building": "Library and admin", "name": "Admin office", "type": "office", "loads": [
       {"id": "pcs", "appliance_id": "desktop_pc", "count": 12, "hours_per_day": 8},
       {"id": "ac", "appliance_id": "split_ac_1_5t", "count": 3, "hours_per_day": 8},
       {"id": "lights", "appliance_id": "led_tube", "count": 14, "hours_per_day": 9}]}

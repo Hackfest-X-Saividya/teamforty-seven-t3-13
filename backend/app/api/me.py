@@ -1,0 +1,471 @@
+"""Personal mode for the signed-in user: dashboard windows, common routes, journeys, inputs, daily targets,
+EcoPoints / EcoGarden and the what-if simulator. Every figure comes from the deterministic engine."""
+import json
+from datetime import date, timedelta
+from typing import Literal, Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlmodel import select
+
+from app.auth import Principal, current_user
+from app.data.loader import load_actions, load_factors
+from app.data.seed import HABITS, clear_profile, sample_inputs, seed_routes
+from app.db import DailyTarget, JourneyLog, MonthlyRecord, PngReading, RouteDoc, session
+from app.engine.dashboard import View, personal_window, previous, window
+from app.engine.personal import ElectricityInput, FuelInput, PersonalInputs, WasteInput, personal_footprint
+from app.engine.rewards import DayTargets, garden, points, suggest
+from app.engine.routes import Leg, LogEntry, RouteBook, journeys_between, routes_to_trips
+from app.engine.scenario import Change, apply_scenario
+
+router = APIRouter(prefix="/api/me")
+Provenance = Literal["measured", "entered", "assumed"]
+
+
+# ---------- loading the user's data ----------
+
+def _records(s, pid: int) -> dict[str, PersonalInputs]:
+    rows = s.exec(select(MonthlyRecord).where(MonthlyRecord.profile_id == pid).order_by(MonthlyRecord.period)).all()
+    return {r.period: PersonalInputs.model_validate_json(r.inputs_json) for r in rows}
+
+
+def _book(s, pid: int) -> RouteBook:
+    d = s.exec(select(RouteDoc).where(RouteDoc.profile_id == pid)).first()
+    return RouteBook.model_validate_json(d.routes_json) if d else RouteBook()
+
+
+def _log(s, pid: int) -> list[LogEntry]:
+    rows = s.exec(select(JourneyLog).where(JourneyLog.profile_id == pid)).all()
+    return [LogEntry(day=r.day, route_id=r.route_id, status=r.status,
+                     legs=[Leg.model_validate(x) for x in json.loads(r.legs_json or "[]")] or None) for r in rows]
+
+
+def _png(s, pid: int) -> dict[str, float]:
+    return {r.period: r.scm for r in s.exec(select(PngReading).where(PngReading.profile_id == pid)).all()}
+
+
+def _habits() -> dict:
+    return json.loads(HABITS.read_text(encoding="utf-8"))
+
+
+def _today(day: Optional[date]) -> date:
+    return day or date.today()
+
+
+# ---------- dashboard ----------
+
+@router.get("/dashboard")
+def dashboard(view: View = "daily", day: Optional[date] = None, who: Principal = Depends(current_user)) -> dict:
+    day = _today(day)
+    factors = load_factors()
+    with session() as s:
+        recs, book, log, png = _records(s, who.profile_id), _book(s, who.profile_id), _log(s, who.profile_id), _png(s, who.profile_id)
+    w = window(view, day)
+    cur = personal_window(w, recs, book, log, factors, png)
+    trend, pw = [], w
+    for _ in range(6):   # the six windows before this one, oldest first, for small trend lines
+        pw = previous(pw)
+        r = personal_window(pw, recs, book, log, factors, png)
+        trend.insert(0, {"label": pw.label, "start": pw.start, "total_kg": r.total_kg,
+                         "by_category": {c.key: c.kg for c in r.categories}})
+    prev = trend[-1]
+    nonzero = [t["total_kg"] for t in trend if t["total_kg"] > 0]
+    baseline = sum(nonzero) / len(nonzero) if nonzero else None
+    return {
+        "has_data": bool(recs) or bool(book.routes),
+        "is_sample": who.is_sample,
+        "current": cur.model_dump(mode="json"),
+        "previous": prev,
+        "baseline_kg": baseline,
+        "baseline_note": f"average of the previous {len(nonzero)} {view} windows with data" if nonzero else "no earlier data",
+        "trend": trend,
+    }
+
+
+# ---------- common routes and journeys ----------
+
+@router.get("/routes")
+def get_routes(who: Principal = Depends(current_user)) -> dict:
+    with session() as s:
+        return _book(s, who.profile_id).model_dump(mode="json")
+
+
+@router.put("/routes")
+def put_routes(book: RouteBook, who: Principal = Depends(current_user)) -> dict:
+    known = {f.id: f for f in load_factors()}
+    for r in book.routes:
+        if not r.outbound:
+            raise HTTPException(status_code=422, detail=f"{r.name}: add at least one leg")
+        for leg in r.outbound + (r.return_legs or []):
+            if leg.mode not in ("walk", "cycle"):
+                f = known.get(leg.factor_id or "")
+                if f is None or not f.unit.endswith("km"):
+                    raise HTTPException(status_code=422, detail=f"{r.name}: choose a vehicle type for the {leg.mode} leg")
+    if len({r.id for r in book.routes}) != len(book.routes):
+        raise HTTPException(status_code=422, detail="route ids must be unique")
+    with session() as s:
+        d = s.exec(select(RouteDoc).where(RouteDoc.profile_id == who.profile_id)).first() or RouteDoc(profile_id=who.profile_id, routes_json="")
+        d.routes_json = book.model_dump_json()
+        s.add(d)
+        s.commit()
+    return {"saved": len(book.routes)}
+
+
+@router.get("/journeys")
+def get_journeys(start: date, end: date, who: Principal = Depends(current_user)) -> dict:
+    if (end - start).days > 62:
+        raise HTTPException(status_code=422, detail="ask for at most two months at a time")
+    with session() as s:
+        book, log = _book(s, who.profile_id), _log(s, who.profile_id)
+    js = journeys_between(book, start, end, log, load_factors())
+    return {"journeys": [j.model_dump(mode="json") for j in js]}
+
+
+class JourneyIn(BaseModel):
+    day: date
+    route_id: str
+    status: Literal["expected", "confirmed", "corrected", "not_taken"]   # 'expected' removes the log entry
+    legs: Optional[list[Leg]] = None
+
+
+@router.post("/journeys")
+def log_journey(j: JourneyIn, who: Principal = Depends(current_user)) -> dict:
+    if j.day > date.today() and j.status != "not_taken":
+        raise HTTPException(status_code=422, detail="you can only confirm or correct journeys that have happened")
+    with session() as s:
+        if j.route_id not in {r.id for r in _book(s, who.profile_id).routes}:
+            raise HTTPException(status_code=404, detail="unknown route")
+        if j.status == "corrected" and not j.legs:
+            raise HTTPException(status_code=422, detail="a correction needs the legs actually used")
+        for row in s.exec(select(JourneyLog).where(JourneyLog.profile_id == who.profile_id, JourneyLog.day == j.day.isoformat(),
+                                                   JourneyLog.route_id == j.route_id)):
+            s.delete(row)
+        if j.status != "expected":
+            s.add(JourneyLog(profile_id=who.profile_id, day=j.day.isoformat(), route_id=j.route_id, status=j.status,
+                             legs_json=json.dumps([l.model_dump() for l in j.legs or []])))
+        s.commit()
+        book, log = _book(s, who.profile_id), _log(s, who.profile_id)
+    day = journeys_between(book, j.day, j.day, log, load_factors())
+    return {"day": j.day, "journeys": [x.model_dump(mode="json") for x in day]}
+
+
+# ---------- inputs ----------
+
+def _upsert_month(s, pid: int, period: str, mutate) -> PersonalInputs:
+    rec = s.exec(select(MonthlyRecord).where(MonthlyRecord.profile_id == pid, MonthlyRecord.period == period)).first()
+    inputs = PersonalInputs.model_validate_json(rec.inputs_json) if rec else PersonalInputs(period=period)
+    mutate(inputs)
+    if rec is None:
+        rec = MonthlyRecord(profile_id=pid, period=period, inputs_json="", is_sample=False)
+    rec.inputs_json = inputs.model_dump_json()
+    s.add(rec)
+    s.commit()
+    return inputs
+
+
+@router.get("/inputs")
+def get_inputs(who: Principal = Depends(current_user)) -> dict:
+    factors = load_factors()
+    with session() as s:
+        rows = s.exec(select(MonthlyRecord).where(MonthlyRecord.profile_id == who.profile_id).order_by(MonthlyRecord.period.desc())).all()
+        png = s.exec(select(PngReading).where(PngReading.profile_id == who.profile_id).order_by(PngReading.period.desc())).all()
+    months = []
+    for r in rows:
+        inp = PersonalInputs.model_validate_json(r.inputs_json)
+        fp = personal_footprint(inp, factors)
+        months.append({"period": r.period, "is_sample": r.is_sample, "inputs": inp.model_dump(),
+                       "total_kg": fp.all.total_kg, "lines": [{"id": l.activity_id, "kg": l.kg, "formula": l.formula,
+                                                              "provenance": l.provenance, "quality": l.factor.quality,
+                                                              "source": l.factor.source_name, "url": l.factor.source_url}
+                                                             for l in fp.lines]})
+    return {"months": months, "png": [{"period": p.period, "scm": p.scm, "provenance": p.provenance} for p in png],
+            "png_note": "PNG is recorded but its CO2 is not calculated yet: no sourced per-SCM factor is in the factor table."}
+
+
+class ElectricityIn(BaseModel):
+    period: str = Field(pattern=r"^\d{4}-\d{2}$")
+    kwh: float = Field(ge=0, le=100000)
+    provenance: Provenance = "measured"
+    bill_amount_inr: Optional[float] = Field(default=None, ge=0)
+    replace: bool = False
+
+
+@router.post("/inputs/electricity")
+def add_electricity(b: ElectricityIn, who: Principal = Depends(current_user)) -> dict:
+    with session() as s:
+        cur = _records(s, who.profile_id).get(b.period)
+        if cur and cur.electricity and not b.replace:
+            raise HTTPException(status_code=409, detail=f"{b.period} already has {cur.electricity.kwh:g} kWh "
+                                                        f"({cur.electricity.provenance}). Replace it?")
+        def m(i: PersonalInputs):
+            i.electricity = ElectricityInput(kwh=b.kwh, provenance=b.provenance, bill_amount_inr=b.bill_amount_inr)
+        _upsert_month(s, who.profile_id, b.period, m)
+    return {"saved": b.period}
+
+
+class LpgIn(BaseModel):
+    day: date
+    kg: float = Field(gt=0, le=100)
+    provenance: Provenance = "entered"
+
+
+@router.post("/inputs/lpg-refill")
+def add_lpg(b: LpgIn, who: Principal = Depends(current_user)) -> dict:
+    """A refill is counted in the month it was bought (said in the record id); the same refill twice is refused."""
+    period, fid = b.day.strftime("%Y-%m"), f"lpg-refill-{b.day.isoformat()}"
+    with session() as s:
+        cur = _records(s, who.profile_id).get(period)
+        if cur and any(f.id == fid for f in cur.fuels):
+            raise HTTPException(status_code=409, detail=f"A refill on {b.day.isoformat()} is already recorded.")
+        def m(i: PersonalInputs):
+            i.fuels.append(FuelInput(id=fid, factor_id="fuel_lpg", quantity=b.kg, provenance=b.provenance))
+        _upsert_month(s, who.profile_id, period, m)
+    return {"saved": fid}
+
+
+class PngIn(BaseModel):
+    period: str = Field(pattern=r"^\d{4}-\d{2}$")
+    scm: float = Field(ge=0, le=10000)
+    provenance: Provenance = "measured"
+    replace: bool = False
+
+
+@router.post("/inputs/png")
+def add_png(b: PngIn, who: Principal = Depends(current_user)) -> dict:
+    with session() as s:
+        row = s.exec(select(PngReading).where(PngReading.profile_id == who.profile_id, PngReading.period == b.period)).first()
+        if row and not b.replace:
+            raise HTTPException(status_code=409, detail=f"{b.period} already has {row.scm:g} SCM. Replace it?")
+        row = row or PngReading(profile_id=who.profile_id, period=b.period, scm=0)
+        row.scm, row.provenance = b.scm, b.provenance
+        s.add(row)
+        s.commit()
+    return {"saved": b.period}
+
+
+class WasteIn(BaseModel):
+    period: str = Field(pattern=r"^\d{4}-\d{2}$")
+    kg: float = Field(ge=0, le=5000)
+    provenance: Provenance = "assumed"
+
+
+@router.post("/inputs/waste")
+def add_waste(b: WasteIn, who: Principal = Depends(current_user)) -> dict:
+    with session() as s:
+        def m(i: PersonalInputs):
+            i.waste = WasteInput(kg=b.kg, provenance=b.provenance)
+        _upsert_month(s, who.profile_id, b.period, m)
+    return {"saved": b.period}
+
+
+class RemoveIn(BaseModel):
+    period: str = Field(pattern=r"^\d{4}-\d{2}$")
+    field: Literal["electricity", "waste", "fuel", "png"]
+    fuel_id: str = ""
+
+
+@router.post("/inputs/remove")
+def remove_input(b: RemoveIn, who: Principal = Depends(current_user)) -> dict:
+    with session() as s:
+        if b.field == "png":
+            for row in s.exec(select(PngReading).where(PngReading.profile_id == who.profile_id, PngReading.period == b.period)):
+                s.delete(row)
+            s.commit()
+            return {"removed": "png"}
+        if b.period not in _records(s, who.profile_id):
+            raise HTTPException(status_code=404, detail="no record for that month")
+        def m(i: PersonalInputs):
+            if b.field == "electricity":
+                i.electricity = None
+            elif b.field == "waste":
+                i.waste = None
+            else:
+                i.fuels = [f for f in i.fuels if f.id != b.fuel_id]
+        _upsert_month(s, who.profile_id, b.period, m)
+    return {"removed": b.field}
+
+
+@router.post("/load-sample")
+def load_sample(who: Principal = Depends(current_user)) -> dict:
+    """Fill an EMPTY profile with the sample months and routes, marked SAMPLE, so a new user can explore."""
+    with session() as s:
+        if _records(s, who.profile_id) or _book(s, who.profile_id).routes:
+            raise HTTPException(status_code=409, detail="You already have data; sample data is only for empty accounts.")
+        _, recs = sample_inputs()
+        for r in recs:
+            s.add(MonthlyRecord(profile_id=who.profile_id, period=r.period, inputs_json=r.model_dump_json(), is_sample=True))
+        s.commit()
+        seed_routes(s, who.profile_id)
+    return {"loaded": len(recs)}
+
+
+@router.post("/clear")
+def clear(who: Principal = Depends(current_user)) -> dict:
+    with session() as s:
+        clear_profile(s, who.profile_id)
+    return {"cleared": True}
+
+
+# ---------- daily targets, EcoPoints, EcoGarden ----------
+
+def _day_rows(s, pid: int, day: date) -> list[DailyTarget]:
+    return s.exec(select(DailyTarget).where(DailyTarget.profile_id == pid, DailyTarget.day == day.isoformat())).all()
+
+
+def _points(s, pid: int, today: date, rules: dict):
+    rows = s.exec(select(DailyTarget).where(DailyTarget.profile_id == pid)).all()
+    days: dict[str, list[DailyTarget]] = {}
+    for r in rows:
+        days.setdefault(r.day, []).append(r)
+    return points([DayTargets(day=d, total=len(v), completed=sum(x.completed for x in v)) for d, v in days.items()], today, rules)
+
+
+def _targets_view(s, who: Principal, day: date) -> dict:
+    h = _habits()
+    factors = load_factors()
+    recs, book, log = _records(s, who.profile_id), _book(s, who.profile_id), _log(s, who.profile_id)
+    today = personal_window(window("daily", day), recs, book, log, factors)
+    recent: dict[str, int] = {}
+    for r in s.exec(select(DailyTarget).where(DailyTarget.profile_id == who.profile_id, DailyTarget.completed == True)):  # noqa: E712
+        if (day - timedelta(days=7)).isoformat() <= r.day < day.isoformat():
+            recent[r.habit_id] = recent.get(r.habit_id, 0) + 1
+    sugg = suggest(day, today, book, log, h, {a.id: a for a in load_actions()[0]}, factors, recent)
+    rows = _day_rows(s, who.profile_id, day)
+    p = _points(s, who.profile_id, day, h["rules"])
+    return {
+        "day": day, "rules": h["rules"], "note": h["_note"],
+        "suggestions": [x.model_dump() for x in sugg],
+        "selected": [{"id": r.id, "target_key": r.target_key, "habit_id": r.habit_id, "label": r.label, "category": r.category,
+                      "est_kg": r.est_kg, "completed": r.completed} for r in rows],
+        "points": p.model_dump(), "garden": garden(p.total, h["garden_stages"]).model_dump(), "stages": h["garden_stages"],
+    }
+
+
+@router.get("/targets")
+def get_targets(day: Optional[date] = None, who: Principal = Depends(current_user)) -> dict:
+    with session() as s:
+        return _targets_view(s, who, _today(day))
+
+
+class ChooseIn(BaseModel):
+    day: date
+    target_keys: list[str]
+
+
+@router.put("/targets")
+def choose_targets(b: ChooseIn, who: Principal = Depends(current_user)) -> dict:
+    h = _habits()
+    lo, hi = h["rules"]["min_targets"], h["rules"]["max_targets"]
+    keys = list(dict.fromkeys(b.target_keys))
+    if not lo <= len(keys) <= hi:
+        raise HTTPException(status_code=422, detail=f"Choose {lo} to {hi} targets.")
+    with session() as s:
+        view = _targets_view(s, who, b.day)
+        by_key = {x["target_key"]: x for x in view["suggestions"]}
+        kept = {r.target_key: r for r in _day_rows(s, who.profile_id, b.day)}
+        unknown = [k for k in keys if k not in by_key and k not in kept]
+        if unknown:
+            raise HTTPException(status_code=422, detail=f"not suggested for this day: {unknown}")
+        for k, r in kept.items():
+            if k not in keys:
+                s.delete(r)
+        for k in keys:
+            if k in kept:
+                continue
+            x = by_key[k]
+            s.add(DailyTarget(profile_id=who.profile_id, day=b.day.isoformat(), target_key=k, habit_id=x["habit_id"],
+                              label=x["label"], category=x["category"], est_kg=x["est_kg"]))
+        s.commit()
+        return _targets_view(s, who, b.day)
+
+
+class CompleteIn(BaseModel):
+    completed: bool = True
+
+
+@router.post("/targets/{target_id}/complete")
+def complete_target(target_id: int, b: CompleteIn, who: Principal = Depends(current_user)) -> dict:
+    with session() as s:
+        row = s.get(DailyTarget, target_id)
+        if row is None or row.profile_id != who.profile_id:
+            raise HTTPException(status_code=404, detail="target not found")
+        if date.fromisoformat(row.day) > date.today():
+            raise HTTPException(status_code=422, detail="you can tick off a target on its day, not before")
+        before = _points(s, who.profile_id, date.fromisoformat(row.day), _habits()["rules"]).total
+        row.completed = b.completed
+        s.add(row)
+        s.commit()
+        view = _targets_view(s, who, date.fromisoformat(row.day))
+    view["points_delta"] = view["points"]["total"] - before
+    return view
+
+
+# ---------- what-if simulator ----------
+
+class WhatIf(BaseModel):
+    changes: list[Change] = []
+    months: int = Field(default=6, ge=1, le=24)
+    tariff_inr_per_kwh: Optional[float] = Field(default=None, gt=0)
+    lpg_inr_per_kg: Optional[float] = Field(default=None, gt=0)
+
+
+@router.get("/whatif/base")
+def whatif_base(who: Principal = Depends(current_user)) -> dict:
+    """What the simulator can change: the user's trips (from routes when they have any) and latest quantities."""
+    with session() as s:
+        recs, book = _records(s, who.profile_id), _book(s, who.profile_id)
+    if not recs:
+        return {"has_data": False}
+    latest = recs[max(recs)]
+    trips = routes_to_trips(book) if book.routes else latest.trips
+    _, prices = load_actions()
+    return {"has_data": True, "period": latest.period, "trips": [t.model_dump() for t in trips],
+            "trips_from": "routes" if book.routes else "monthly record",
+            "kwh": latest.electricity.kwh if latest.electricity else 0,
+            "lpg_kg": sum(f.quantity for f in latest.fuels if f.factor_id == "fuel_lpg"),
+            "waste_kg": latest.waste.kg if latest.waste else 0, "prices": prices}
+
+
+@router.post("/whatif")
+def whatif(q: WhatIf, who: Principal = Depends(current_user)) -> dict:
+    factors = load_factors()
+    with session() as s:
+        recs, book = _records(s, who.profile_id), _book(s, who.profile_id)
+    if not recs:
+        raise HTTPException(status_code=404, detail="add at least one month of inputs first")
+    _, prices = load_actions()
+    tariff = q.tariff_inr_per_kwh or prices["tariff_inr_per_kwh"]["value"]
+    lpg_price = q.lpg_inr_per_kg or prices["lpg_inr_per_kg"]["value"]
+    series = []
+    for period in sorted(recs)[-q.months:]:
+        base = recs[period].model_copy(deep=True)
+        if book.routes:
+            base.trips = routes_to_trips(book)
+        try:
+            prop = apply_scenario(base, q.changes)
+        except (KeyError, ValueError) as e:
+            raise HTTPException(status_code=422, detail=f"bad change: {e}")
+        b, p = personal_footprint(base, factors), personal_footprint(prop, factors)
+        kwh_b = base.electricity.kwh if base.electricity else 0
+        kwh_p = prop.electricity.kwh if prop.electricity else 0
+        lpg_b = sum(f.quantity for f in base.fuels if f.factor_id == "fuel_lpg")
+        lpg_p = sum(f.quantity for f in prop.fuels if f.factor_id == "fuel_lpg")
+        series.append({"period": period, "baseline_kg": b.all.total_kg, "proposed_kg": p.all.total_kg,
+                       "baseline_low": b.all.low, "baseline_high": b.all.high, "proposed_low": p.all.low, "proposed_high": p.all.high,
+                       "by_category": {c.category: c.kg for c in b.all.by_category},
+                       "proposed_by_category": {c.category: c.kg for c in p.all.by_category},
+                       "rupees_saved": (kwh_b - kwh_p) * tariff + (lpg_b - lpg_p) * lpg_price})
+    tb = sum(x["baseline_kg"] for x in series)
+    tp = sum(x["proposed_kg"] for x in series)
+    return {
+        "series": series, "baseline_kg": tb, "proposed_kg": tp, "saved_kg": tb - tp,
+        "saved_pct": (tb - tp) / tb if tb else 0.0, "rupees_saved": sum(x["rupees_saved"] for x in series),
+        "trips_from": "routes" if book.routes else "monthly records",
+        "assumptions": [
+            f"Each month is recomputed with the changes applied to a copy of that month's inputs; savings are never added up change by change.",
+            f"Travel uses {'your common routes as a weekly schedule (exceptions and corrections are not included here)' if book.routes else 'the trips in each monthly record'}.",
+            f"₹ saved covers electricity at ₹{tariff:g}/kWh and LPG at ₹{lpg_price:g}/kg"
+            f"{' (placeholder prices)' if not (q.tariff_inr_per_kwh and q.lpg_inr_per_kg) else ''}; fares and fuel for travel are not estimated.",
+            "Changes to electricity, gas and waste are your own what-if percentages, not measured savings.",
+        ],
+    }

@@ -85,3 +85,14 @@ With keys (team only): set AI_ENABLED=1 and GEMINI_API_KEY in the server environ
 6. Organization → "compare two facilities": Pune 1.09 t vs Bengaluru 1.14 t per employee, scope and category pairs with a colour key.
 7. /methodology lists the boundary caveat; /report has section 4 "Organization" with facility × scope table and the boundary; CSV has rows with mode "organization", a facility column and scope.
 8. Reset demo data restores the organisation too.
+## Redesign (branch redesign)
+1. Open the app signed out: the sign-in screen. `/api/campus`, `/api/org`, `/api/me/dashboard` return 401.
+2. Sign in to Personal as student@personal-demo.test (docs/DEMO_ACCOUNTS.md). Home: SAMPLE banner, Daily | Weekly | Monthly, today's footprint with range, baseline comparison and data confidence; four category tiles with status (From routes, Pro-rated, Predicted, Measured…).
+3. Daily targets: pick 3 (fewer is refused), Set; tick one: the check animates and "+N EcoPoints" pops; the garden card's points count up.
+4. Travel tile on Daily: today's routes; Confirm, Went differently (one tap per mode) and Didn't go; the footprint recomputes.
+5. Inputs: electricity for a month that already has one → "Replace it?"; the same LPG refill date twice → refused; PNG saved with "CO2 not calculated"; Travel routes: add a route with walk + metro legs, weekdays, an exception.
+6. What-if: "Bus instead of motor trips" → savings, %, line chart (dashed baseline, solid proposed), assumptions and table.
+7. Switch to Campus as the student: "Join your campus" (no campus data). A @gmail email cannot join; a wrong code is refused.
+8. Sign in to Campus as admin@campus-demo.test: dashboard (136.8 t, buildings, predicted vs bills, anomaly note), Transport (3 routes; per bus / ride / passenger-km; scenario), Edit routes (admin only). As member@campus-demo.test, saving is refused (403).
+9. Organization as admin@org-demo.test: overview 359.28 t (unchanged), Fleet & commuting (shuttle, commuting note), Reports shows only the organisation section.
+10. Phone width (375 px) and dark mode: no horizontal scroll on any page.

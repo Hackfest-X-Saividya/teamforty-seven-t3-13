@@ -2,9 +2,10 @@
 
 A carbon footprint tracker for Indian students and campuses (Hack Fest 2026, PS-01). Every number shows its formula, its emission factor, the factor's source and year, and an illustrative ± range.
 
-- **Personal mode**: enter electricity, trips, cooking gas/fuel and waste; see the total, the biggest source, a trip what-if, ranked actions, and progress month by month with a before/after comparison.
-- **Organization mode**: facilities across cities with scope 1/2/limited-3 totals, year-on-year, target progress and facility comparison. Indicative; not a complete GHG Protocol inventory; not BRSR-ready.
-- **Campus mode**: rooms with fans, lights, ACs and lab gear plus schedules → predicted kWh and CO2e per room; a baseline-vs-proposed simulator; a predicted-vs-bill check; a reduction target planner; a printable report and CSV.
+- **Sign in** as Personal, Campus or Organization. Campus and organisation access needs an email on the institution's domain *and* its access code; roles (member / admin) are enforced on the server. Demo accounts: [docs/DEMO_ACCOUNTS.md](docs/DEMO_ACCOUNTS.md).
+- **Personal mode**: a daily / weekly / monthly dashboard across travel, electricity, cooking gas and waste; common routes (Home → University) to confirm or correct in one tap; recommended daily targets with EcoPoints and a growing EcoGarden (points are never carbon savings); an inputs hub (bills, LPG refills, PNG, waste, routes); an animated what-if simulator; history, before/after and ranked actions.
+- **Organization mode**: facilities across cities with scope 1/2/limited-3 totals, year-on-year, target progress, facility comparison, and shuttle routes for planning. Indicative; not a complete GHG Protocol inventory; not BRSR-ready.
+- **Campus mode**: a dashboard with building comparisons, predicted vs billed electricity and anomaly flags; rooms with fans, lights, ACs and lab gear plus schedules → predicted kWh and CO2e per room; bus routes (per bus, per ride, per passenger-km, from fuel) and aggregated commuting with scenarios; a simulator; a target planner; a printable report and CSV.
 
 - **Optional AI** (off by default): cited "why this action?" explanations, bill-photo scanning with human confirmation, unusual-month statistics and an IoT lab planner. Set `AI_ENABLED=1` plus a Gemini, Groq or OpenRouter key (see `.env.example`); every feature has a non-AI fallback, and the AI never produces an emissions number.
 

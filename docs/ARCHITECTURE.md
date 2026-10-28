@@ -39,3 +39,10 @@ Engine (backend/app/engine)  ◀── reads ── data files (backend/app/data
 
 ## Frontend
 React + Vite + TypeScript + Tailwind + Recharts. One page per route under `frontend/src/pages`, each loaded on demand. Calls are debounced so sliders feel instant while the engine stays the single source of truth.
+
+## Accounts and access (redesign)
+- `app/auth.py`: sign-in, sessions (httpOnly cookie, token stored as a hash), institutions and memberships. FastAPI dependencies
+  `current_user`, `campus_member`, `campus_admin`, `org_member`, `org_admin` sit in front of every data endpoint, so the browser
+  never decides access. Personal data is per user (`User.profile_id`).
+- `api/me.py` serves the personal dashboard, routes/journeys, inputs, daily targets and the what-if; `api/transport.py` serves
+  bus routes and commuting for campus and organisation members. All numbers still come from the engine.

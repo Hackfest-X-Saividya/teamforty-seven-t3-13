@@ -3,11 +3,14 @@ import csv
 import io
 import json
 
-from fastapi import APIRouter
+from typing import Optional
+
+from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from sqlmodel import select
 
 from app.api.campus import stored_campus
+from app.auth import Principal, current_user
 from app.data.loader import (ACTIONS_PATH, APPLIANCES_PATH, CAMPUS_ACTIONS_PATH, load_actions, load_campus_actions,
                              load_catalog, load_factors)
 from app.db import MonthlyRecord, Profile, session
@@ -22,11 +25,10 @@ from app.engine.uncertainty import FACTOR_BAND, INPUT_BAND
 router = APIRouter(prefix="/api")
 
 
-def _latest_personal() -> PersonalInputs:
+def _latest_personal(profile_id: int) -> Optional[PersonalInputs]:
     with session() as s:
-        p = s.exec(select(Profile).where(Profile.is_sample == True)).first()  # noqa: E712
-        rec = s.exec(select(MonthlyRecord).where(MonthlyRecord.profile_id == p.id).order_by(MonthlyRecord.period.desc())).first()
-        return PersonalInputs.model_validate_json(rec.inputs_json)
+        rec = s.exec(select(MonthlyRecord).where(MonthlyRecord.profile_id == profile_id).order_by(MonthlyRecord.period.desc())).first()
+        return PersonalInputs.model_validate_json(rec.inputs_json) if rec else None
 
 
 def _placeholders() -> list[dict]:
@@ -82,28 +84,35 @@ def methodology() -> dict:
 
 
 @router.get("/report")
-def report(target_pct: float = 0.2) -> dict:
+def report(target_pct: float = 0.2, who: Principal = Depends(current_user)) -> dict:
+    """Only the sections the signed-in user may see: their own personal data, and campus / organisation if a member."""
     factors, catalog = load_factors(), load_catalog()
-    campus, is_sample = stored_campus()
-    pred = campus_predict(campus, catalog, factors)
-    lib, tariff = load_campus_actions()
-    plan = plan_target(campus, target_pct, list(lib), tariff, catalog, factors)
-    personal = _latest_personal()
-    fp = personal_footprint(personal, factors)
-    plib, prices = load_actions()
-    ranked = rank_actions(personal, list(plib), Prices(tariff_inr_per_kwh=prices["tariff_inr_per_kwh"]["value"],
-                                                       lpg_inr_per_kg=prices["lpg_inr_per_kg"]["value"]), factors)
+    out: dict = {"is_sample": False, "campus": None, "plan": None, "personal": None, "organization": None}
+    cm = who.memberships.get("campus")
+    if cm:
+        campus, is_sample = stored_campus(cm.doc_id)
+        pred = campus_predict(campus, catalog, factors)
+        lib, tariff = load_campus_actions()
+        out["is_sample"] = is_sample
+        out["campus"] = {"name": campus.name, "year_label": campus.year_label, "kwh": pred.kwh, "summary": pred.summary.model_dump(),
+                         "by_scope": pred.by_scope,
+                         "rooms": [{"name": r.name, "type": r.type, "kwh": r.kwh, "kg": r.kg, "low": r.low, "high": r.high} for r in pred.rooms],
+                         "site_lines": [l.model_dump() for l in pred.site_lines]}
+        out["plan"] = plan_target(campus, target_pct, list(lib), tariff, catalog, factors).model_dump()
+    personal = _latest_personal(who.profile_id)
+    if personal:
+        fp = personal_footprint(personal, factors)
+        plib, prices = load_actions()
+        ranked = rank_actions(personal, list(plib), Prices(tariff_inr_per_kwh=prices["tariff_inr_per_kwh"]["value"],
+                                                           lpg_inr_per_kg=prices["lpg_inr_per_kg"]["value"]), factors)
+        out["personal"] = {"period": fp.period, "all": fp.all.model_dump(), "verified_only": fp.verified_only.model_dump(),
+                           "unverified_kg": fp.unverified_kg, "lines": [l.model_dump() for l in fp.lines],
+                           "top_actions": [a.model_dump() for a in ranked[:3]], "is_sample": who.is_sample}
+    if "organization" in who.memberships:
+        out["organization"] = _org_section()
+        out["is_sample"] = out["is_sample"] or out["organization"]["is_sample"]
     return {
-        "is_sample": is_sample,
-        "campus": {"name": campus.name, "year_label": campus.year_label, "kwh": pred.kwh, "summary": pred.summary.model_dump(),
-                   "by_scope": pred.by_scope,
-                   "rooms": [{"name": r.name, "type": r.type, "kwh": r.kwh, "kg": r.kg, "low": r.low, "high": r.high} for r in pred.rooms],
-                   "site_lines": [l.model_dump() for l in pred.site_lines]},
-        "plan": plan.model_dump(),
-        "personal": {"period": fp.period, "all": fp.all.model_dump(), "verified_only": fp.verified_only.model_dump(),
-                     "unverified_kg": fp.unverified_kg, "lines": [l.model_dump() for l in fp.lines],
-                     "top_actions": [a.model_dump() for a in ranked[:3]]},
-        "organization": _org_section(),
+        **out,
         "placeholders": _placeholders(),
         "caveats": CAVEATS,
     }
@@ -132,29 +141,33 @@ def _row(mode: str, period: str, group: str, line: EmissionLine, kwh: float | No
 
 
 @router.get("/report.csv")
-def report_csv() -> StreamingResponse:
+def report_csv(who: Principal = Depends(current_user)) -> StreamingResponse:
     factors = load_factors()
-    campus, _ = stored_campus()
-    pred = campus_predict(campus, load_catalog(), factors)
-    personal = _latest_personal()
-    fp = personal_footprint(personal, factors)
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(COLUMNS)
-    for r in pred.rooms:
-        for l in r.loads:
-            w.writerow(_row("campus", campus.year_label, r.name, l.line, l.kwh))
-    for l in pred.site_lines:
-        w.writerow(_row("campus", campus.year_label, "Site fuel (scope 1)", l, None))
-    for l in fp.lines:
-        w.writerow(_row("personal", fp.period, l.category, l, None))
-    from app.api.org import campus_predictions, stored_org
-    org, _ = stored_org()
-    names = {f.id: f.name for f in org.facilities}
-    ofp = org_footprint(org, org.target.current, factors, campus_predictions())
-    for ol in ofp.lines:
-        w.writerow(_row("organization", ol.period, ol.line.category, ol.line,
-                        None, facility=names[ol.facility_id]))
+    cm = who.memberships.get("campus")
+    if cm:
+        campus, _ = stored_campus(cm.doc_id)
+        pred = campus_predict(campus, load_catalog(), factors)
+        for r in pred.rooms:
+            for l in r.loads:
+                w.writerow(_row("campus", campus.year_label, r.name, l.line, l.kwh))
+        for l in pred.site_lines:
+            w.writerow(_row("campus", campus.year_label, "Site fuel (scope 1)", l, None))
+    personal = _latest_personal(who.profile_id)
+    if personal:
+        fp = personal_footprint(personal, factors)
+        for l in fp.lines:
+            w.writerow(_row("personal", fp.period, l.category, l, None))
+    if "organization" in who.memberships:
+        from app.api.org import campus_predictions, stored_org
+        org, _ = stored_org()
+        names = {f.id: f.name for f in org.facilities}
+        ofp = org_footprint(org, org.target.current, factors, campus_predictions())
+        for ol in ofp.lines:
+            w.writerow(_row("organization", ol.period, ol.line.category, ol.line,
+                            None, facility=names[ol.facility_id]))
     buf.seek(0)
     return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv",
                              headers={"Content-Disposition": "attachment; filename=campusledger-report.csv"})

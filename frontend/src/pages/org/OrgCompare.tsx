@@ -6,7 +6,7 @@ import { Card, PageHeader } from "../../components/ui";
 import { Caveat, getJSON, ORG_CATEGORY, SCOPE_SHORT, type FacilityTotal, type OrgInfo } from "./shared";
 
 type Fac = FacilityTotal & { headcount: number | null; kg_per_head: number | null };
-const COLORS = ["#e8cf98", "#7a6440"];   // validated brass ramp ends; always with labels
+const COLORS = ["var(--ramp-1)", "var(--ramp-3)"];   // validated brass ramp ends; always with labels
 
 function Pair({ label, a, b, max }: { label: string; a: number; b: number; max: number }) {
   return (

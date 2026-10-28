@@ -64,3 +64,102 @@ def init_db() -> None:
 
 def session() -> Session:
     return Session(get_engine())
+
+
+# --- Accounts and institutions (redesign; team overrode the brief's "no student login" rule, see DECISIONS 57) ---
+
+class User(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    email: str = Field(index=True, unique=True)
+    name: str
+    password_hash: str              # pbkdf2_sha256$iterations$salt$hash
+    profile_id: int = Field(foreign_key="profile.id")   # the user's own personal-mode data
+    is_sample: bool = False
+
+
+class Institution(SQLModel, table=True):
+    """A registered campus or organisation. Its data is only served to verified members."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    kind: str                       # campus / organization
+    name: str
+    email_domains: str              # comma-separated, e.g. "demo-campus.test"
+    member_code_hash: str
+    admin_code_hash: str
+    doc_id: int                     # CampusDoc.id or OrgDoc.id
+    is_sample: bool = False
+
+
+class Membership(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    institution_id: int = Field(foreign_key="institution.id")
+    role: str                       # member / admin
+
+
+class AuthSession(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    token_hash: str = Field(index=True, unique=True)   # sha256 of the cookie value; the raw token is never stored
+    user_id: int = Field(foreign_key="user.id")
+    expires_at: float
+
+
+class InstitutionRequest(SQLModel, table=True):
+    """'My institution is not listed': a registration request for the team to review. Nothing is granted automatically."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    kind: str
+    institution_name: str
+    contact_email: str
+    message: str = ""
+    created_at: float
+
+
+# --- Personal-mode additions (routes, journeys, daily targets, PNG) ---
+
+class RouteDoc(SQLModel, table=True):
+    """A profile's recurring journeys (engine/routes.py Route list) as one JSON document."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    profile_id: int = Field(foreign_key="profile.id", index=True, unique=True)
+    routes_json: str
+    is_sample: bool = False
+
+
+class JourneyLog(SQLModel, table=True):
+    """What actually happened for one route on one day: confirmed, corrected, or not taken."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    profile_id: int = Field(foreign_key="profile.id", index=True)
+    day: str                        # YYYY-MM-DD
+    route_id: str
+    status: str                     # confirmed / corrected / not_taken
+    legs_json: str = ""             # corrected legs, if any
+    is_sample: bool = False
+
+
+class DailyTarget(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    profile_id: int = Field(foreign_key="profile.id", index=True)
+    day: str                        # YYYY-MM-DD
+    target_key: str                 # habit id (+ route and leg for route habits)
+    habit_id: str
+    label: str
+    category: str
+    est_kg: float = 0.0             # estimate shown when chosen; never added to the footprint
+    completed: bool = False
+    is_sample: bool = False
+
+
+class PngReading(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    profile_id: int = Field(foreign_key="profile.id", index=True)
+    period: str                     # YYYY-MM
+    scm: float
+    provenance: str = "measured"
+    is_sample: bool = False
+
+
+class TransportDoc(SQLModel, table=True):
+    """Bus / shuttle routes and aggregated commuting for one campus or organisation (engine/transport.py Transport)."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    owner_kind: str                 # campus / organization
+    doc_id: int                     # CampusDoc.id or OrgDoc.id
+    transport_json: str
+    is_sample: bool = False

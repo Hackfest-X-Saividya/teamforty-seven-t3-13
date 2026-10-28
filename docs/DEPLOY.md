@@ -21,6 +21,7 @@ CampusLedger is one Python service that also serves the built React app. Any hos
 6. Deploy. Open `https://<service>.onrender.com/api/health` → `{"status":"ok"}`, then the root URL.
 
 ## Notes
+- Accounts: set `COOKIE_SECURE=1` (the host serves HTTPS). For anything beyond the hackathon demo set `SEED_DEMO_USERS=0` and new `DEMO_*` codes, or the public demo accounts in docs/DEMO_ACCOUNTS.md will exist.
 - Free hosts may wipe the disk. The app re-seeds SAMPLE data on every start, so this is safe.
 - Free services sleep when idle; open the URL a minute before the demo.
 - Keep a local run ready as the fallback (commands in CLAUDE.md).

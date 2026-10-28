@@ -7,8 +7,8 @@ import { SampleBanner } from "../components/Badges";
 import { Card, PageHeader, Toggle } from "../components/ui";
 import { UnusualMonths } from "../components/AiBits";
 
-const BEFORE = "#7a6440";
-const AFTER = "#e8cf98";
+const BEFORE = "var(--ramp-3)";
+const AFTER = "var(--ramp-1)";
 
 export default function History() {
   const [verifiedOnly, setVerifiedOnly] = useState(false);
