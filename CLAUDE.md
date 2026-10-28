@@ -4,7 +4,7 @@ Carbon footprint tracker (Hack Fest 2026, PS-01). Read PROJECT_BRIEF.md in full 
 
 ## Current stage
 - Done: Stages 0–6 (tags s0…s6-complete, v1-demo). FEATURE FREEZE: bug fixes only from here.
-- Next: Session D (Stage 7, AI) on branch stage-7-ai, only if the team wants it.
+- Branch stage-7-ai: Stage 7 (s7-complete) in backend/app/ai, off unless AI_ENABLED=1 + keys (.env.example).
 - Pages: Footprint `/`, Progress, Trips, Actions, Campus, Simulator, Plan, Report, Method. Engine modules are listed in
   docs/ARCHITECTURE.md; placeholder data files: actions.json, campus_actions.json, appliances.json
 - Factors: 62 (grid FY23-24/24-25/25-26 official; LPG derived; metro, waste unverified, team decision 2026-10-28)

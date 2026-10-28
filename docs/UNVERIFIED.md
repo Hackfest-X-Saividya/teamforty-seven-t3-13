@@ -18,6 +18,9 @@ Everything here is seeded as `quality: "unverified"` (or labelled "illustrative"
 | Campus actions | AC cap 6 h; fans −20%; PC on-time −25%; hostel fan timers −15% (₹36,000); LED retrofit ₹60,000; server consolidation ₹1,50,000; lifetimes 5 yr | placeholders | Not sourced. |
 | Reconciliation threshold | 15% | a default, labelled so in the UI | Brief 7. |
 | Sample electricity bills | 12 monthly kWh values | SAMPLE inputs, marked measured | Made up for the demo. |
+| Bill-scan plausibility ranges | 1–5,000 kWh; 20–70 billing days; ₹2–20 per kWh; confidence below 0.8 asks the user | placeholders (`app/ai/bill_scan.py`) | Not sourced. |
+| Anomaly thresholds | ±25% vs same month last year; robust z 3.5 | defaults | Not sourced. |
+| IoT part wattages (`app/ai/iot.json`) | Uno 0.25 W, ESP32 0.5 W, Pi 4 4 W, sensors 0.2 W, servo 1.5 W, LCD 0.2 W, soldering 40 W, bench PSU 10 W, laptop 45 W, 3D printer 120 W | placeholders | Not sourced. |
 | Solar | not yet used | | |
 
 ## Resolved (team-approved 2026-10-28)

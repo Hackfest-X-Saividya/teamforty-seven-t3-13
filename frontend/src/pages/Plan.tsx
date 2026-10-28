@@ -5,6 +5,7 @@ import type { PlanResponse, ReconcileResponse } from "../types";
 import { debounced, inr, kg, monthLabel, pct } from "../format";
 import { SampleBanner } from "../components/Badges";
 import { Card, NumField, PageHeader } from "../components/ui";
+import { UnusualMonths } from "../components/AiBits";
 
 const kwh = (x: number) => `${Math.round(x).toLocaleString("en-IN")} kWh`;
 
@@ -56,6 +57,7 @@ function BillCheck() {
         </div>
       </div>
       <p className="mt-2 text-xs text-muted">{r.note}</p>
+      <UnusualMonths source="campus" />
       {flagged.length > 0 && (
         <ul className="mt-6 space-y-4">
           {flagged.map((m) => (

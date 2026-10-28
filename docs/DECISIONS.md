@@ -42,3 +42,13 @@ Each entry: what, why, and whether it deviates from the brief.
 38. **Reset demo data** = `POST /api/demo/reset` (re-seeds the sample profile, months, markers and campus). The footer button asks for confirmation.
 39. **Pages load on demand** (`React.lazy`). First load 264 kB (84 kB gzip); the chart library is a separate 349 kB chunk. Vite's size warning is gone.
 40. **Accessibility basics:** skip link, labelled nav, visible focus ring, reduced-motion support, an error boundary per page, text labels next to every colour.
+
+## Stage 7 (branch stage-7-ai)
+41. **Providers (team choice):** Gemini Flash first for text and vision, Groq as the text fallback, OpenRouter as the last resort (also the vision backup; Groq is skipped for images). Plain HTTPS via httpx, no SDKs. Default models `gemini-3.6-flash`, `openai/gpt-oss-120b`, `openrouter/free` (OpenRouter's free router picks a model at random), all overridable by env.
+42. **Off by default.** LLM calls happen only with `AI_ENABLED=1` and a key. Keys come from the environment, are never returned (`/api/ai/status` shows only configured: true/false) and never logged.
+43. **RAG without embeddings.** The corpus is 12 short quoted passages from sources we opened (CEA v22, India GHG road paper, IPCC 2006 Ch 1, OECD LCA, UK DESNZ). Keyword scoring with IDF picks 3; no embedding provider, no vector DB, no extra key. Options considered: hosted embeddings (another key and latency for 12 passages) and local embeddings (a large model download); neither is worth it at this size.
+44. **Number guard.** The LLM writes prose only. An answer is rejected (template shown instead) if it states any number not present in the passages or the engine result, cites a passage it was not given, or cites nothing.
+45. **Bill scan graph** (LangGraph 1.2.18): ingest → extract → validate → ask_user | ready. Compiled with no checkpointer; `extract` clears the image from state; nothing touches disk. A person always confirms; only `/api/ai/bill/confirm` writes, as a MEASURED electricity record for the month the bill ends. Manual entry remains the main path.
+46. **Fallbacks and cached demo:** explanations fall back to a cached real answer (`app/ai/demo_cache.json`, empty until someone runs with a key) and then to a plain template; bill scan has a cached demo extraction ("Try the demo bill") and points to manual entry on failure.
+47. **Anomaly flag** is statistics: same month last year (±25%) when available, else robust z (median absolute deviation, cut-off 3.5). Both thresholds are defaults.
+48. **IoT planner** uses the engine's `emission()` so bench and room bars share the grid factor and formulas. Part wattages are placeholders.

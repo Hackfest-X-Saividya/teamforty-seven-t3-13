@@ -5,6 +5,7 @@ import type { HistoryResponse } from "../types";
 import { CATEGORY_LABEL, kg, monthLabel, pct } from "../format";
 import { SampleBanner } from "../components/Badges";
 import { Card, PageHeader, Toggle } from "../components/ui";
+import { UnusualMonths } from "../components/AiBits";
 
 const BEFORE = "#7a6440";
 const AFTER = "#e8cf98";
@@ -65,6 +66,8 @@ export default function History() {
             </ResponsiveContainer>
           </div>
         </section>
+
+        <UnusualMonths source="personal" />
 
         {ba && (
           <section className="mt-12">

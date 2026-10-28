@@ -43,3 +43,8 @@
 - Built: reset endpoint + footer button, lazy-loaded routes, error boundary, skip link, focus ring, reduced motion, wrapping mobile header, README, ARCHITECTURE, DEMO_SCRIPT (with backup recording outline).
 - Checks: 78 tests passed (incl. reset restores months, markers, rooms, wattages). 375-px pass over all 9 routes: scrollWidth = 375, no error states, no console errors. Fresh clone gate with a missing DB seeds everything (cold start).
 - Not done: a real phone test, a screen-reader pass, Lighthouse scores (not run).
+
+## Stage 7: AI features (branch stage-7-ai; budget variable, actual ~0.1h wall clock, 15:10 to 15:17 IST)
+- Built: `app/ai/` (config, providers chain, corpus + explain with number guard, LangGraph bill scan, anomaly statistics, IoT planner, eval script), `/api/ai/*`, pages Bill scan and IoT lab, "Why this action?" on Actions, unusual months on Plan and Progress.
+- Tests: 91 passed. Providers mocked (chain order, Groq skipped for vision, no keys → failure path), guard rejects an invented "250 kg", bill graph ready / ask_user / bad rate / bad mime / extractor failure, image absent from the result, confirm writes a measured record, status never echoes keys.
+- NOT verified: no live call to Gemini, Groq or OpenRouter (no keys in this environment); model IDs taken from provider docs/search, not exercised; bill extraction accuracy NOT measured (no real bills); demo_cache.json is empty.
