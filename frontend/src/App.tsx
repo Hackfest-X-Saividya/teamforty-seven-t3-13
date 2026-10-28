@@ -1,16 +1,34 @@
-import { Link, Route, Routes } from "react-router-dom";
+import { NavLink, Route, Routes } from "react-router-dom";
 import Personal from "./pages/Personal";
+import History from "./pages/History";
+import Trips from "./pages/Trips";
+import Actions from "./pages/Actions";
+
+const LINKS = [
+  { to: "/", label: "Footprint" },
+  { to: "/history", label: "Progress" },
+  { to: "/trips", label: "Trips" },
+  { to: "/actions", label: "Actions" },
+];
 
 export default function App() {
   return (
     <>
       <div className="border-b border-line">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
-          <Link to="/" className="font-serif text-lg">CampusLedger</Link>
-          <span className="hidden text-xs text-muted sm:inline">Indian emission factors, shown with their sources</span>
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3">
+          <NavLink to="/" className="shrink-0 font-serif text-lg">CampusLedger</NavLink>
+          <nav className="no-scrollbar flex gap-4 overflow-x-auto text-sm">
+            {LINKS.map((l) => (
+              <NavLink key={l.to} to={l.to} end
+                className={({ isActive }) => (isActive ? "text-accent" : "text-muted hover:text-text")}>{l.label}</NavLink>
+            ))}
+          </nav>
         </div>
       </div>
       <Routes>
+        <Route path="/history" element={<History />} />
+        <Route path="/trips" element={<Trips />} />
+        <Route path="/actions" element={<Actions />} />
         <Route path="*" element={<Personal />} />
       </Routes>
     </>

@@ -20,3 +20,9 @@ Each entry: what, why, and whether it deviates from the brief.
 16. **Seed is idempotent and does not overwrite** an existing sample profile. After changing `sample_personal.json`, delete `backend/campusledger.db` (Stage 6 adds a reset button).
 17. **Bill amount** is stored with the electricity input for context only; it is not used in any CO2 arithmetic.
 18. **Team approval, 2026-10-28:** shipped CEA FY 2024-25 = 0.710 (official, v22 Annexure I); LPG changed to 2.985 kg CO2/kg (derived from IPCC 2006 defaults; ±15% band). Metro and waste stay unverified with their current sources.
+19. **Action baseline = one month × 12.** Actions are ranked on the latest month annualised; each formula says so.
+20. **₹ saved only where we have a price** (electricity tariff, LPG price). Transport and waste actions show "₹ not estimated" because fares and disposal costs are not sourced; their ₹/tonne uses ₹0 saving.
+21. **₹ per tonne** = (capex ÷ lifetime − ₹ saved/yr) ÷ t saved/yr. No discount rate (kept simple; say so in the UI). Ranking order is CO2 saved per year; ₹/tonne is shown per action and is what Stage 4's planner sorts by.
+22. **Cycling** removes two-wheeler trips ≤ 8 km from the footprint (cycling burns no fuel; this is not a factor we invented).
+23. **History split** = the first action marker's month. Before/after are plain averages of the months on each side, with a note that season and term also change usage.
+24. **Saving a month** writes to the sample profile (still flagged SAMPLE). There is no student login (brief rule 7), so there is one profile.

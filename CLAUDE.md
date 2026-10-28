@@ -3,8 +3,9 @@
 Carbon footprint tracker (Hack Fest 2026, PS-01). Read PROJECT_BRIEF.md in full first; it is the source of truth.
 
 ## Current stage
-- Done: Stage 0 (s0-complete), Stage 1 (s1-complete). Session A finished.
-- Next: Session B, Stage 2 (progress, trips, actions), then Stage 3 (campus mode)
+- Done: Stage 0, 1, 2 (tags s0/s1/s2-complete).
+- Next: Stage 3 (campus mode), then Session B stops. Then Session C (stages 4, 5, 6).
+- Stage 2: engine trips.py, scenario.py, actions.py, history.py; data/actions.json (placeholders); api/stage2.py; pages History, Trips, Actions
 - Personal mode: engine (lookup, emission, uncertainty, personal), SQLite sample profile (6 months), dashboard at `/`
 - Factors: 62. Grid FY 2023-24/24-25/25-26 official; LPG derived; metro + waste unverified (team decision 2026-10-28)
 

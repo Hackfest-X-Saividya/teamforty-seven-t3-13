@@ -21,3 +21,15 @@
 
 ## Factor update (2026-10-28, team-approved)
 11. `/api/factors` count is 62. `grid_india_fy2024_25` = 0.710 official; `fuel_lpg` = 2.985 derived.
+
+## Stage 2 (progress, trips, actions)
+1. Open /history. Expect 6 bars (May–Oct), darker before Aug, lighter from Aug, a dashed "actions start" line at Aug.
+2. Before vs after: before ≈ 151.4 kg, after ≈ 120.9 kg per month, with the "season and term" caveat.
+3. Turn off "Include unverified items" on /history. Expect every bar to drop.
+4. Open /trips. Default 12 km, 5 days, 1 person, "Per month": cab 72.8 kg is the longest bar, metro is hatched.
+5. Set "People sharing" to 3. Cab and auto bars shrink; bus and metro do not change.
+6. Tap the bus bar. Expect "12 km × 0.015161 kg CO2/passenger-km = 0.181932 kg CO2" and the India GHG link.
+7. Open /actions. Expect 3 top cards: AC 24 °C (98 kg, ₹1,162/yr, Easy), Cycle trips (92.9 kg, ₹ not estimated, Hard), LED (78.4 kg, ₹929/yr, Medium).
+8. Change electricity price to 10. Expect the ₹ amounts for AC/LED/standby to rise; CO2 unchanged.
+9. Tick "Take the metro instead of cabs" and "Share cab rides". Expect "Together: 33.5 kg" and "one by one would claim 50.5 kg".
+10. On / (Footprint), Edit → change kWh → "Save to history". Then /history shows the new October bar.

@@ -22,3 +22,12 @@ export const SCOPE_TEXT: Record<number, string> = {
   2: "Scope 2: electricity bought from the grid",
   3: "Scope 3: everything else, like trips in vehicles you don't own and waste",
 };
+
+export const inr = (x: number) => `₹${Math.round(x).toLocaleString("en-IN")}`;
+
+/** Debounced async effect helper: runs fn 250 ms after deps settle, aborting stale calls. */
+export function debounced(fn: (signal: AbortSignal) => Promise<void>, ms = 250) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => { fn(ctrl.signal).catch(() => undefined); }, ms);
+  return () => { clearTimeout(t); ctrl.abort(); };
+}

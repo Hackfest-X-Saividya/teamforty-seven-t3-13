@@ -16,3 +16,9 @@
 ## Factor update after Session A (team-approved 2026-10-28)
 - Shipped `grid_india_fy2024_25` = 0.710 (official, CEA v22 Annexure I). LPG `fuel_lpg` 2.98 unverified → 2.985 derived (IPCC 2006). Metro and waste stay unverified.
 - `pytest -q` → 43 passed (FY 2024-25 lookup added; gap-year rule now tested with a synthetic list). Browser: 62 factors; Oct 2026 = 114.6 kg all / 107.4 kg verified-only; LPG ±15%, no flag.
+
+## Stage 2: Progress, trips and actions (budget ~4h, actual ~0.1h wall clock, 14:05 to 14:12 IST)
+- Built: `trip_compare`, `apply_scenario`/`compare` (copy + recompute), `rank_actions` (CO2/yr, ₹/yr, effort, payback, ₹/tonne), `evaluate` for combined actions, `before_after`. 11-action library (`actions.json`, all numbers placeholders). ActionMarker table + seeded markers (Aug 2026). APIs: GET/POST /api/history, POST /api/history/markers, POST /api/trips/compare, GET /api/actions, POST /api/actions/rank. Pages: Progress (monthly bars, marker, before/after), Trips (one way/day/month/year), Actions (top 3, prices, combine). Save-to-history on the dashboard.
+- Tests: 56 passed, including overlapping pairs (cab→metro + share cab, AC + LED, bike→bus + cycle) where combined < naive sum, and independent actions adding up exactly.
+- Browser: Actions top 3 = AC 24 °C 98 kg ₹1,162 Easy, Cycle 92.9 kg Hard, LED 78.4 kg ₹929 Medium; Trips cab 72.8 kg/month at 12 km.
+- Unverified: tariff ₹8/kWh, LPG ₹60/kg, all saving % and capex (listed in UNVERIFIED.md).

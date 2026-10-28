@@ -22,6 +22,15 @@ class MonthlyRecord(SQLModel, table=True):
     is_sample: bool = False
 
 
+class ActionMarker(SQLModel, table=True):
+    """When the user started an action; drawn as a marker on the history chart."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    profile_id: int = Field(foreign_key="profile.id", index=True)
+    action_id: str
+    period: str                    # YYYY-MM the action started
+    is_sample: bool = False
+
+
 _engine = None
 
 

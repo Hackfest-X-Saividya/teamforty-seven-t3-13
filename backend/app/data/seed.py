@@ -4,7 +4,7 @@ from pathlib import Path
 
 from sqlmodel import select
 
-from app.db import MonthlyRecord, Profile, session
+from app.db import ActionMarker, MonthlyRecord, Profile, session
 from app.engine.personal import PersonalInputs
 
 SAMPLE_PERSONAL = Path(__file__).with_name("sample_personal.json")
@@ -35,8 +35,9 @@ def seed_personal(reset: bool = False) -> int:
         if existing and not reset:
             return existing.id
         if existing:
-            for r in s.exec(select(MonthlyRecord).where(MonthlyRecord.profile_id == existing.id)):
-                s.delete(r)
+            for model in (MonthlyRecord, ActionMarker):
+                for r in s.exec(select(model).where(model.profile_id == existing.id)):
+                    s.delete(r)
             s.delete(existing)
             s.commit()
         p = Profile(name=name, is_sample=True)
@@ -45,6 +46,8 @@ def seed_personal(reset: bool = False) -> int:
         s.refresh(p)
         for rec in records:
             s.add(MonthlyRecord(profile_id=p.id, period=rec.period, inputs_json=rec.model_dump_json(), is_sample=True))
+        for m in json.loads(SAMPLE_PERSONAL.read_text(encoding="utf-8")).get("markers", []):
+            s.add(ActionMarker(profile_id=p.id, action_id=m["action_id"], period=m["period"], is_sample=True))
         s.commit()
         return p.id
 

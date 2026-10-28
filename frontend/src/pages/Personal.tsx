@@ -20,6 +20,20 @@ export default function Personal() {
   const [includeUnverified, setIncludeUnverified] = useState(true);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
+  const [saveMsg, setSaveMsg] = useState<string | null>(null);
+
+  const save = () => {
+    const inp = edits[period];
+    if (!inp) return;
+    api.saveMonth(inp)
+      .then(() => api.sample())
+      .then((s) => {
+        setSample(s);
+        setEdits(({ [period]: _, ...rest }) => rest);
+        setSaveMsg(`Saved ${monthLabel(period)}.`);
+      })
+      .catch((e: Error) => setSaveMsg(`Could not save: ${e.message}`));
+  };
 
   useEffect(() => {
     Promise.all([api.sample(), api.factors()])
@@ -51,6 +65,7 @@ export default function Personal() {
   }, [inputs]);
 
   const close = useCallback(() => setDetail(null), []);
+  useEffect(() => setSaveMsg(null), [period]);
 
   if (loadError) return <Centered>Could not load data: {loadError}. Is the backend running?</Centered>;
   if (!sample || !inputs) return <Centered>Loading…</Centered>;
@@ -168,10 +183,12 @@ export default function Personal() {
           </div>
           {edited && (
             <p className="mt-2 text-xs text-muted">
-              You changed this month. Changes stay in this browser tab and are not saved (saving comes with history).{" "}
+              You changed this month.{" "}
+              <button className="text-accent underline" onClick={save}>Save to history</button>{" · "}
               <button className="underline hover:text-text" onClick={() => setEdits(({ [period]: _, ...rest }) => rest)}>Undo changes</button>
             </p>
           )}
+          {saveMsg && !edited && <p className="mt-2 text-xs text-muted" role="status">{saveMsg}</p>}
           {editorOpen && (
             <div className="mt-6">
               <InputsEditor inputs={inputs} factors={factors} onChange={(next) => setEdits((e) => ({ ...e, [period]: next }))} />

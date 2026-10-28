@@ -1,4 +1,4 @@
-import type { Factor, Footprint, PersonalInputs, SampleProfile } from "./types";
+import type { Factor, Footprint, HistoryResponse, PersonalInputs, Prices, RankResponse, SampleProfile, TripModeResult } from "./types";
 
 async function json<T>(r: Response): Promise<T> {
   if (!r.ok) {
@@ -7,6 +7,9 @@ async function json<T>(r: Response): Promise<T> {
   }
   return r.json() as Promise<T>;
 }
+
+const post = (url: string, body: unknown, signal?: AbortSignal) =>
+  fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
 
 export const api = {
   factors: () => fetch("/api/factors").then((r) => json<{ count: number; factors: Factor[] }>(r)),
@@ -18,4 +21,10 @@ export const api = {
       body: JSON.stringify(inputs),
       signal,
     }).then((r) => json<Footprint>(r)),
+  history: (verifiedOnly: boolean) => fetch(`/api/history?verified_only=${verifiedOnly}`).then((r) => json<HistoryResponse>(r)),
+  saveMonth: (inputs: PersonalInputs) => post("/api/history", { inputs }).then((r) => json<{ saved: string }>(r)),
+  trips: (q: { distance_km: number; occupancy: number; days_per_week: number }, signal?: AbortSignal) =>
+    post("/api/trips/compare", q, signal).then((r) => json<{ results: TripModeResult[]; notes: string[] }>(r)),
+  rank: (q: { inputs: PersonalInputs; prices?: Prices; combine: string[] }, signal?: AbortSignal) =>
+    post("/api/actions/rank", q, signal).then((r) => json<RankResponse>(r)),
 };

@@ -8,8 +8,10 @@ Everything here is seeded as `quality: "unverified"` (or labelled "illustrative"
 | Waste (`waste_household_landfill`) | 0.497 kg CO2e/kg | sourced but UK; team chose to keep it flagged (2026-10-28) | UK DESNZ 2025 condensed set, Waste disposal, Refuse / household residual waste / landfill = 497.24244 kg CO2e per tonne. No Indian national factor found. https://assets.publishing.service.gov.uk/media/6846a4e6d25e6f6afd4c0180/ghg-conversion-factors-2025-condensed-set.xlsx |
 | Uncertainty bands | measured 5%, entered 10%, assumed 30%; official 5%, derived 15%, unverified 40% | illustrative placeholders (brief 6.5) | none |
 | Appliance wattages, AC duty cycle | stage 3 | not yet seeded | |
-| ₹ per kWh tariff | stage 2 | not yet seeded | |
-| Action capex, lifetime, savings | stage 2 | not yet seeded | |
+| ₹ per kWh tariff | ₹8/kWh default, user-editable | placeholder (`actions.json`) | Users type their own from the bill. Not sourced. |
+| LPG ₹ per kg | ₹60/kg default, user-editable | placeholder | Not sourced. |
+| Action savings % | AC 24 °C 10%, LED 8%, standby 3% of kWh; pressure cooker 15% of LPG; compost 50%, recycling 20% of waste | placeholders | Not sourced. Mode-switch actions (cab→metro/bus, bike→bus, share cab, cycle) use only the factor table. |
+| Action capex / lifetime | bicycle ₹8,000 / 5 yr; LED kit ₹1,500 / 5 yr; compost bin ₹1,200 / 3 yr | placeholders | Not sourced. |
 | Solar | not yet used | | |
 
 ## Resolved (team-approved 2026-10-28)
