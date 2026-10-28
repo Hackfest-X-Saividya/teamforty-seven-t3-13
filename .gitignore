@@ -12,3 +12,6 @@ frontend/dist/
 .env
 # OS
 .DS_Store
+
+# n8n workflow exports can contain API keys; keep them out of git
+*Electricity Bill Email*.json

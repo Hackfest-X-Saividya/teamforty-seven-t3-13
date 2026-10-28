@@ -89,3 +89,15 @@ export const transport = {
     j<{ baseline: TransportView["result"]; scenario: TransportView["result"]; saved_kg: number; saved_pct: number }>(post(`/api/${kind}/transport/compare`, { changes }, signal)),
   save: (kind: "campus" | "org", t: unknown) => j<TransportView>(put(`/api/${kind}/transport`, t)),
 };
+
+// ---- Email bill import (n8n) ----
+export interface ImportedBill { id: number; source: string; source_label: string; provider: string; period_start: string; period_end: string; kwh: number | null; amount_inr: number | null; issues: string[]; status: string; received_at: number }
+export const imports = {
+  status: () => j<{ connected: boolean; created_at: number | null; last_used_at: number | null; pending: number; endpoint: string }>(fetch("/api/me/integrations")),
+  createToken: () => j<{ token: string; note: string }>(post("/api/me/integrations/token", {})),
+  revoke: () => j<{ revoked: boolean }>(fetch("/api/me/integrations/token", { method: "DELETE" })),
+  pending: () => j<{ imports: ImportedBill[] }>(fetch("/api/me/imports?status=pending")),
+  confirm: (id: number, b: { period_start: string; period_end: string; kwh: number; amount_inr: number | null; replace?: boolean }) =>
+    j<{ saved_period: string }>(post(`/api/me/imports/${id}/confirm`, b)),
+  reject: (id: number) => j<{ rejected: number }>(post(`/api/me/imports/${id}/reject`, {})),
+};

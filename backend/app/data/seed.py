@@ -8,7 +8,7 @@ from app.data.loader import sample_campus, sample_org
 import os
 
 from app.auth import hash_secret
-from app.db import (ActionMarker, CampusDoc, DailyTarget, Institution, JourneyLog, Membership, MonthlyRecord, OrgDoc,
+from app.db import (ActionMarker, CampusDoc, DailyTarget, ImportedBill, Institution, JourneyLog, Membership, MonthlyRecord, OrgDoc,
                     PngReading, Profile, RouteDoc, TransportDoc, User, session)
 from app.engine.personal import PersonalInputs
 
@@ -61,7 +61,7 @@ def seed_personal(reset: bool = False) -> int:
 
 
 def clear_profile(s, profile_id: int) -> None:
-    for model in (MonthlyRecord, ActionMarker, RouteDoc, JourneyLog, DailyTarget, PngReading):
+    for model in (MonthlyRecord, ActionMarker, RouteDoc, JourneyLog, DailyTarget, PngReading, ImportedBill):
         for r in s.exec(select(model).where(model.profile_id == profile_id)):
             s.delete(r)
     s.commit()

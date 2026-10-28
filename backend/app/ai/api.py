@@ -88,7 +88,8 @@ def confirm_bill(body: ConfirmBody, who: Principal = Depends(current_user)) -> d
         p = _profile(s, who)
         rec = s.exec(select(MonthlyRecord).where(MonthlyRecord.profile_id == p.id, MonthlyRecord.period == period)).first()
         inputs = PersonalInputs.model_validate_json(rec.inputs_json) if rec else PersonalInputs(period=period)
-        inputs.electricity = ElectricityInput(kwh=body.kwh, provenance="measured", bill_amount_inr=body.amount_inr)
+        inputs.electricity = ElectricityInput(kwh=body.kwh, provenance="measured", bill_amount_inr=body.amount_inr,
+                                              source="bill scan")
         if rec is None:
             rec = MonthlyRecord(profile_id=p.id, period=period, inputs_json="", is_sample=p.is_sample)
         rec.inputs_json = inputs.model_dump_json()

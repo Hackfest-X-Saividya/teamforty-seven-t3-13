@@ -61,7 +61,7 @@ export interface Footprint {
   unverified_kg: number;
 }
 
-export interface ElectricityInput { kwh: number; provenance: Provenance; bill_amount_inr: number | null; green_tariff: boolean }
+export interface ElectricityInput { kwh: number; provenance: Provenance; bill_amount_inr: number | null; green_tariff: boolean; source?: string }
 export interface TripInput {
   id: string; label: string; mode: string; factor_id: string;
   one_way_km: number; days_per_week: number; occupancy: number; round_trip: boolean; provenance: Provenance;

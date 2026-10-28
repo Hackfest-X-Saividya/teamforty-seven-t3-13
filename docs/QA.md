@@ -96,3 +96,7 @@ With keys (team only): set AI_ENABLED=1 and GEMINI_API_KEY in the server environ
 8. Sign in to Campus as admin@campus-demo.test: dashboard (136.8 t, buildings, predicted vs bills, anomaly note), Transport (3 routes; per bus / ride / passenger-km; scenario), Edit routes (admin only). As member@campus-demo.test, saving is refused (403).
 9. Organization as admin@org-demo.test: overview 359.28 t (unchanged), Fleet & commuting (shuttle, commuting note), Reports shows only the organisation section.
 10. Phone width (375 px) and dark mode: no horizontal scroll on any page.
+## Email bill import (n8n)
+1. Settings → Email bill import → Create token (shown once). Status "Connected".
+2. `curl -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"billing_period_start":"2026-09-29","billing_period_end":"2026-10-28","consumption_kwh":134,"bill_amount":1072,"source_ref":"m1"}' localhost:8000/api/ingest/electricity-bill` → pending_review; again → duplicate; without the header → 401.
+3. Home shows "1 bill imported from email"; confirm → "already has … Replace it?" for a month with a reading → Replace → saved; Inputs shows Measured + "Imported · email import (n8n)". Reset demo data afterwards.

@@ -1,0 +1,97 @@
+# Email bill import with n8n
+
+Connects the existing workflow **"CampusLedger – Electricity Bill Email"** (Gmail Trigger → Code in JavaScript → HTTP Request to Gemini) to CampusLedger.
+The workflow stays as it is. You add **two nodes after "HTTP Request"** and move the Gemini key into an n8n credential.
+
+```
+Gmail Trigger → Code in JavaScript → HTTP Request (Gemini) → Prepare for CampusLedger (new) → Send to CampusLedger (new)
+```
+
+What happens:
+1. The workflow extracts the provider, billing dates, kWh and amount, as it already does.
+2. It sends only those fields to CampusLedger. The PDF stays in n8n and Gemini.
+3. The bill shows up on the user's Home as **"1 bill imported from email"**.
+4. The user checks or corrects the fields, then confirms.
+5. Only then is the bill saved as a **measured** electricity reading, labelled "Imported · email import (n8n)".
+
+Duplicates are skipped: the same Gmail message twice, or the same end date and kWh twice.
+
+## 0. First: secure the Gemini key
+
+The exported workflow JSON contains the Gemini API key in plain text, in the "HTTP Request" node's `x-goog-api-key` header.
+- **Rotate the key** in Google AI Studio. The file has been sitting in the project folder, so treat the key as exposed.
+- In n8n, open **HTTP Request**:
+  1. Set **Authentication** to **Generic Credential Type**, then **Header Auth**, then **Create new credential**.
+  2. In the credential, set **Name** to `x-goog-api-key` and **Value** to the new key.
+  3. Delete the `x-goog-api-key` row under **Send Headers**, and keep `Content-Type`.
+- The export is now in `.gitignore`. Don't commit or share workflow exports that contain keys.
+
+## 1. In CampusLedger: create the token
+
+Sign in as the person whose bills these are, then:
+1. Go to **Settings** and find **Email bill import (n8n)**.
+2. Click **Create token** and copy it. It is shown only once.
+
+The section also shows the endpoint: `POST <your CampusLedger URL>/api/ingest/electricity-bill`.
+
+The token adds bills only to that user's review queue. **Disconnect** or **Replace token** stops the old one immediately.
+
+## 2. The CampusLedger URL that n8n can reach
+
+| Where n8n runs | URL to use |
+|---|---|
+| n8n Cloud | Your deployed CampusLedger URL (docs/DEPLOY.md), e.g. `https://campusledger.onrender.com`. n8n Cloud cannot reach `localhost`. For a quick local test, expose port 8000 with a tunnel (e.g. `cloudflared tunnel --url http://localhost:8000`) and use the https URL it prints. |
+| n8n in Docker on the same Mac | `http://host.docker.internal:8000` |
+| n8n installed directly on the same Mac (npx / desktop) | `http://localhost:8000` |
+
+## 3. Add node "Prepare for CampusLedger"
+
+1. Add a **Code** node after **HTTP Request** and name it `Prepare for CampusLedger`.
+2. Set **Language** to JavaScript and **Mode** to **Run Once for All Items**.
+3. Paste the contents of [docs/n8n/prepare-for-campusledger.js](n8n/prepare-for-campusledger.js).
+
+What the node does:
+- It reads Gemini's reply from `candidates[0].content.parts[].text`, removing any ```json fences.
+- It keeps the five fields the Gemini prompt asks for, and adds `source: "n8n-gmail"` plus the Gmail message id.
+- It never fills in missing values.
+- It skips a bill where Gemini found neither kWh nor an end date, because there is nothing to review.
+
+The node refers to the trigger by its exact name, `$('Gmail Trigger')`. If you rename the trigger, update that line.
+
+## 4. Add node "Send to CampusLedger"
+
+Add an **HTTP Request** node after "Prepare for CampusLedger":
+
+| Setting | Value |
+|---|---|
+| Method | `POST` |
+| URL | `<CampusLedger URL from step 2>/api/ingest/electricity-bill` |
+| Authentication | Generic Credential Type → **Header Auth** → new credential "CampusLedger token": **Name** `Authorization`, **Value** `Bearer <token from step 1>` (the word Bearer, a space, then the token) |
+| Send Body | on, **Body Content Type** `JSON`, **Specify Body** `Using JSON` |
+| JSON | `={{ $json }}` |
+| Options → Response | leave the defaults |
+
+Save the workflow. It is already marked **active** in the export; if not, toggle **Active** on.
+
+## 5. Test
+
+1. In n8n, open the workflow and click **Test workflow**, with a recent bill email (PDF attachment, subject containing "bill", "electricity" or "utility") in the inbox.
+2. "Send to CampusLedger" should return `{"status": "pending_review", ...}`. Running it again returns `{"status": "duplicate", ...}`.
+3. In CampusLedger, open **Home**. The card **"1 bill imported from email"** shows the fields and any checks, such as "Billing period is 75 days".
+4. Fix anything wrong and click **These are correct**. If that month already has a reading, it asks before replacing.
+5. **Inputs → Electricity** lists the month as **Measured** and **Imported · email import (n8n)**. The footprint updates.
+
+## Responses the workflow can get
+
+| HTTP | Body | Meaning |
+|---|---|---|
+| 200 | `{"status":"pending_review","id":…,"issues":[…]}` | Queued for the user's review. The issues are plausibility checks, not errors. |
+| 200 | `{"status":"duplicate","id":…}` | Already imported (same message id, or same end date and kWh). Nothing changed. |
+| 401 | `Send 'Authorization: Bearer …'` / `Unknown or revoked integration token` | Missing, wrong or revoked token: create a new one in Settings and update the credential. |
+| 422 | `No kWh and no billing period end date` | Nothing usable was extracted. The Code node normally filters these out first. |
+
+## Notes on the existing nodes
+- **Gmail Trigger** downloads only the first attachment (`attachment_0`). An email whose bill is the second attachment is read wrongly or skipped. The duplicate check stops the same message from being imported twice.
+- **Gemini model**: the workflow calls `gemini-3.5-flash-lite`. CampusLedger doesn't depend on which model is used.
+- Optional, for cleaner JSON: add `generationConfig: { responseMimeType: "application/json" }` next to `contents` in the Gemini body. The Code node handles both forms.
+- Every imported number is something the person confirms. The AI extracts readings only, and CampusLedger's engine does all the emissions arithmetic.

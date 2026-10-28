@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { me } from "../../api";
 import { useAuth } from "../../auth";
 import { DailyTargets } from "../../components/DailyTargets";
+import { ImportReview } from "../../components/ImportReview";
 import { GardenArt } from "../../components/GardenArt";
 import { Icon } from "../../components/Icon";
 import { Leaves } from "../../components/Leaves";
@@ -121,6 +122,7 @@ export default function Home() {
 
   if (!d.has_data) return (
     <main className="px-4 pb-24 pt-10 sm:px-8">
+      <ImportReview onSaved={load} />
       <div className="hero grain relative overflow-hidden rounded-[28px] p-8 text-center sm:p-12">
         <Leaves count={10} />
         <div className="relative mx-auto max-w-lg">
@@ -160,6 +162,8 @@ export default function Home() {
           </div>
         </div>
       </div>
+
+      <ImportReview onSaved={load} />
 
       <div className="mt-6 grid gap-5 lg:grid-cols-[1.55fr_1fr]">
         <Hero d={cur} dash={d} />

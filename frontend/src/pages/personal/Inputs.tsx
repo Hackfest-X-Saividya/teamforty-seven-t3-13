@@ -82,7 +82,8 @@ function Electricity({ data, reload }: { data: InputsResponse; reload: () => voi
             <tr key={r.period} className="border-t border-line">
               <td className="py-2">{monthLabel(r.period)}{r.is_sample && <span className="ml-2 text-[10px] text-warn">SAMPLE</span>}</td>
               <td className="tabular-nums">{r.inputs.electricity!.kwh}</td>
-              <td><ProvenanceBadge p={r.inputs.electricity!.provenance} /></td>
+              <td><span className="flex flex-wrap items-center gap-1.5"><ProvenanceBadge p={r.inputs.electricity!.provenance} />
+                {r.inputs.electricity!.source && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-accent">Imported · {r.inputs.electricity!.source}</span>}</span></td>
               <td className="text-right"><button className="text-xs text-muted hover:text-warn" onClick={() => me.remove({ period: r.period, field: "electricity" }).then(reload)}>Remove</button></td>
             </tr>))}
           </tbody>

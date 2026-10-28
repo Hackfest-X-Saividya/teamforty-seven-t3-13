@@ -127,7 +127,7 @@ def test_confirm_writes_measured_record_and_anomaly_and_iot():
         r = c.post("/api/ai/bill/confirm", json={"period_start": "2026-09-14", "period_end": "2026-10-13", "kwh": 128, "amount_inr": 940}).json()
         assert r["saved_period"] == "2026-10" and r["provenance"] == "measured"
         oct_ = c.get("/api/personal/sample").json()["records"][-1]["inputs"]["electricity"]
-        assert oct_ == {"kwh": 128.0, "provenance": "measured", "bill_amount_inr": 940.0, "green_tariff": False}
+        assert oct_ == {"kwh": 128.0, "provenance": "measured", "bill_amount_inr": 940.0, "green_tariff": False, "source": "bill scan"}
         assert c.post("/api/ai/bill/scan", json={"demo": True}).json()["status"] == "needs_user"
         st = c.get("/api/ai/status").json()
         assert "test-key" not in str(st)

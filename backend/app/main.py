@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 
 from app.ai import api as ai_api
 from app import auth
-from app.api import campus, demo, factors, me, org, personal, report, stage2, transport
+from app.api import campus, demo, factors, ingest, me, org, personal, report, stage2, transport
 from app.data.seed import seed_all
 from app.db import init_db
 
@@ -26,6 +26,7 @@ app = FastAPI(title="CampusLedger", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(factors.router)
 app.include_router(me.router)
+app.include_router(ingest.router)   # email bill import (n8n), review before it counts
 app.include_router(transport.router)
 app.include_router(personal.router)
 app.include_router(stage2.router)

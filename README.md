@@ -7,6 +7,7 @@ A carbon footprint tracker for Indian students and campuses (Hack Fest 2026, PS-
 - **Organization mode**: facilities across cities with scope 1/2/limited-3 totals, year-on-year, target progress, facility comparison, and shuttle routes for planning. Indicative; not a complete GHG Protocol inventory; not BRSR-ready.
 - **Campus mode**: a dashboard with building comparisons, predicted vs billed electricity and anomaly flags; rooms with fans, lights, ACs and lab gear plus schedules → predicted kWh and CO2e per room; bus routes (per bus, per ride, per passenger-km, from fuel) and aggregated commuting with scenarios; a simulator; a target planner; a printable report and CSV.
 
+- **Email bill import** (optional): the team's n8n Gmail → Gemini workflow sends extracted bill fields to CampusLedger; each one waits on Home for the user to confirm. Setup: [docs/N8N_EMAIL_IMPORT.md](docs/N8N_EMAIL_IMPORT.md).
 - **Optional AI** (off by default): cited "why this action?" explanations, bill-photo scanning with human confirmation, unusual-month statistics and an IoT lab planner. Set `AI_ENABLED=1` plus a Gemini, Groq or OpenRouter key (see `.env.example`); every feature has a non-AI fallback, and the AI never produces an emissions number.
 
 All figures shipped with the app are **SAMPLE DATA** and are labelled so on every page.

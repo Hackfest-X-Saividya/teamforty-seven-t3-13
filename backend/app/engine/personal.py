@@ -18,6 +18,7 @@ class ElectricityInput(BaseModel):
     provenance: Provenance = "entered"
     bill_amount_inr: Optional[float] = Field(default=None, ge=0)  # stored for context; not used in CO2 maths
     green_tariff: bool = False   # green open-access / green tariff counts as zero (CEA v20 s6.2)
+    source: str = ""             # where a measured reading came from, e.g. "email import (n8n)"; not used in CO2 maths
 
 
 class TripInput(BaseModel):

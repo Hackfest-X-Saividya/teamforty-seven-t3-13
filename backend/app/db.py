@@ -163,3 +163,32 @@ class TransportDoc(SQLModel, table=True):
     doc_id: int                     # CampusDoc.id or OrgDoc.id
     transport_json: str
     is_sample: bool = False
+
+
+# --- Email bill import via n8n (integration tokens + a review queue) ---
+
+class IngestToken(SQLModel, table=True):
+    """A per-user token for an automation (n8n). Only its SHA-256 is stored; the raw token is shown once."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    token_hash: str = Field(index=True, unique=True)
+    created_at: float
+    last_used_at: Optional[float] = None
+
+
+class ImportedBill(SQLModel, table=True):
+    """An electricity bill extracted outside the app (n8n + Gemini). Waits for the user's review; only a
+    confirmed bill becomes a measured electricity record."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    profile_id: int = Field(foreign_key="profile.id", index=True)
+    source: str                       # e.g. "n8n-gmail"
+    source_ref: str = ""              # e.g. the Gmail message id (duplicate check)
+    provider: str = ""
+    period_start: str = ""            # YYYY-MM-DD as extracted (may be empty)
+    period_end: str = ""
+    kwh: Optional[float] = None
+    amount_inr: Optional[float] = None
+    issues_json: str = "[]"
+    status: str = "pending"           # pending / confirmed / rejected
+    received_at: float
+    decided_at: Optional[float] = None

@@ -5,6 +5,7 @@ import { useAuth } from "../auth";
 import { Kicker, PageTitle, btnGhost } from "../components/kit";
 import type { Mode } from "../types";
 import JoinInstitution from "./JoinInstitution";
+import { EmailImportSettings } from "../components/EmailImportSettings";
 
 export default function Settings({ mode }: { mode: Mode }) {
   const { user, signOut, refresh } = useAuth();
@@ -47,6 +48,8 @@ export default function Settings({ mode }: { mode: Mode }) {
             </div>
           </section>
         )}
+
+        {mode === "personal" && <EmailImportSettings />}
 
         {mode !== "personal" && m && (
           <section className="surface rounded-[28px] p-6">
