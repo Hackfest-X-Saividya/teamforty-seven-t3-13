@@ -18,6 +18,8 @@ Everything here is seeded as `quality: "unverified"` (or labelled "illustrative"
 | Campus actions | AC cap 6 h; fans −20%; PC on-time −25%; hostel fan timers −15% (₹36,000); LED retrofit ₹60,000; server consolidation ₹1,50,000; lifetimes 5 yr | placeholders | Not sourced. |
 | Reconciliation threshold | 15% | a default, labelled so in the UI | Brief 7. |
 | Sample electricity bills | 12 monthly kWh values | SAMPLE inputs, marked measured | Made up for the demo. |
+| Office actions (`org_actions.json`) | AC timers −12%, LED −6% (₹1,20,000 / 5 yr), equipment off-hours −5% of kWh; waste segregation −30% | placeholders | Not sourced. |
+| Sample organisation (`sample_org.json`) | 24 months of kWh, generator and fleet diesel, fleet km, waste, business cab km; commute shares, distances, occupancy (1.2, 1.3) and working days (22, 21) | SAMPLE inputs; commute marked assumed | Made up for the demo. |
 | Solar | not yet used | | |
 
 ## Resolved (team-approved 2026-10-28)

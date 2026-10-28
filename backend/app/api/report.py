@@ -15,6 +15,7 @@ from app.engine.actions import Prices, rank_actions
 from app.engine.campus import campus_predict
 from app.engine.emission import EmissionLine
 from app.engine.personal import PersonalInputs, personal_footprint
+from app.engine.org import BOUNDARY_CAVEAT, compare_periods, org_footprint, track_target
 from app.engine.planner import plan_target
 from app.engine.uncertainty import FACTOR_BAND, INPUT_BAND
 
@@ -60,6 +61,10 @@ CAVEATS = [
     "Campus kWh = count × watts × hours/day × days/year × duty cycle ÷ 1000. Catalog wattages are assumed until measured.",
     "Monthly bill checks spread the predicted year evenly over 12 months.",
     "No emissions figure is produced by an AI model; all arithmetic is done by the deterministic engine.",
+    "Organization mode: " + BOUNDARY_CAVEAT,
+    "Organization mode: company vehicles logged by km use the per-km factor but are tagged scope 1 (the organisation runs them). "
+    "Commuting = headcount × mode share × average one-way km × 2 × working days, labelled assumed unless entered. "
+    "A facility linked to a campus uses the campus prediction, pro-rated by months ÷ 12.",
 ]
 
 
@@ -98,18 +103,30 @@ def report(target_pct: float = 0.2) -> dict:
         "personal": {"period": fp.period, "all": fp.all.model_dump(), "verified_only": fp.verified_only.model_dump(),
                      "unverified_kg": fp.unverified_kg, "lines": [l.model_dump() for l in fp.lines],
                      "top_actions": [a.model_dump() for a in ranked[:3]]},
+        "organization": _org_section(),
         "placeholders": _placeholders(),
         "caveats": CAVEATS,
     }
 
 
-COLUMNS = ["mode", "period", "group", "item", "kwh", "kg_co2e", "low_kg", "high_kg", "band_pct", "provenance",
+def _org_section() -> dict:
+    from app.api.org import campus_predictions, stored_org
+    org, is_sample = stored_org()
+    cps = campus_predictions()
+    fp = org_footprint(org, org.target.current, load_factors(), cps)
+    cmp = compare_periods(org, org.target.baseline, org.target.current, load_factors(), cps)
+    return {"name": org.name, "is_sample": is_sample, "period": fp.period.model_dump(), "summary": fp.summary.model_dump(),
+            "by_scope": fp.by_scope, "by_facility": [t.model_dump() for t in fp.by_facility],
+            "target": track_target(cmp.a_kg, cmp.b_kg, org.target.target_pct).model_dump(), "caveat": BOUNDARY_CAVEAT}
+
+
+COLUMNS = ["mode", "facility", "period", "group", "item", "kwh", "kg_co2e", "low_kg", "high_kg", "band_pct", "provenance",
            "factor_id", "factor_value", "factor_unit", "factor_quality", "scope", "source_url", "flags", "formula"]
 
 
-def _row(mode: str, period: str, group: str, line: EmissionLine, kwh: float | None) -> list:
+def _row(mode: str, period: str, group: str, line: EmissionLine, kwh: float | None, facility: str = "") -> list:
     f = line.factor
-    return [mode, period, group, line.label, "" if kwh is None else round(kwh, 3), round(line.kg, 4), round(line.low, 4),
+    return [mode, facility, period, group, line.label, "" if kwh is None else round(kwh, 3), round(line.kg, 4), round(line.low, 4),
             round(line.high, 4), round(line.band * 100), line.provenance, f.id, f.value, f.unit, f.quality, line.scope,
             f.source_url, " ".join(line.flags), line.formula]
 
@@ -131,6 +148,13 @@ def report_csv() -> StreamingResponse:
         w.writerow(_row("campus", campus.year_label, "Site fuel (scope 1)", l, None))
     for l in fp.lines:
         w.writerow(_row("personal", fp.period, l.category, l, None))
+    from app.api.org import campus_predictions, stored_org
+    org, _ = stored_org()
+    names = {f.id: f.name for f in org.facilities}
+    ofp = org_footprint(org, org.target.current, factors, campus_predictions())
+    for ol in ofp.lines:
+        w.writerow(_row("organization", ol.period, ol.line.category, ol.line,
+                        None, facility=names[ol.facility_id]))
     buf.seek(0)
     return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv",
                              headers={"Content-Disposition": "attachment; filename=campusledger-report.csv"})
