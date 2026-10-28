@@ -6,6 +6,7 @@ Carbon footprint tracker (Hack Fest 2026, PS-01). Read PROJECT_BRIEF.md in full 
 - Done: Stage 0 (s0-complete), Stage 1 (s1-complete). Session A finished.
 - Next: Session B, Stage 2 (progress, trips, actions), then Stage 3 (campus mode)
 - Personal mode: engine (lookup, emission, uncertainty, personal), SQLite sample profile (6 months), dashboard at `/`
+- Factors: 62. Grid FY 2023-24/24-25/25-26 official; LPG derived; metro + waste unverified (team decision 2026-10-28)
 
 ## Rules (brief section 3, short form)
 1. Never invent numbers. Factors, wattages, tariffs, costs, bands come from the brief, an opened + cited source, or are `quality: "unverified"` and listed in docs/UNVERIFIED.md.

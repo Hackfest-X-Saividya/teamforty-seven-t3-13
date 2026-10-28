@@ -36,7 +36,7 @@ def test_uncertainty_rule_larger_band_and_rss():
     by = {l.activity_id: l for l in fp.lines}
     assert by["electricity"].band == 0.05            # measured 5%, official 5%
     assert by["bus"].band == 0.10                    # entered 10% > official 5%
-    assert by["lpg"].band == 0.40                    # unverified factor 40% > entered 10%
+    assert by["lpg"].band == 0.15                    # derived factor 15% > entered 10%
     assert by["waste"].band == 0.40                  # assumed 30% < unverified 40%
     spread = math.sqrt(sum((l.kg * l.band) ** 2 for l in fp.lines))
     assert fp.all.high - fp.all.total_kg == pytest.approx(spread)
@@ -46,7 +46,8 @@ def test_unverified_toggle_changes_total():
     fp = personal_footprint(inputs(), F)
     assert fp.unverified_kg > 0
     assert fp.verified_only.total_kg == pytest.approx(fp.all.total_kg - fp.unverified_kg)
-    assert "lpg" not in fp.verified_only.line_ids and "waste" not in fp.verified_only.line_ids
+    assert "waste" not in fp.verified_only.line_ids
+    assert "lpg" in fp.verified_only.line_ids        # derived counts as verified
 
 
 def test_biggest_source_and_shares():

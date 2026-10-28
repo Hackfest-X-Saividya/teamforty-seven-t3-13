@@ -19,6 +19,23 @@
       "notes": "All-India weighted average incl. renewables, adjusted for cross-border transfers; CO2 only, generation side. The v20 URL returned 404 on 2026-10-28; the same 0.727 is confirmed in CEA v22 Annexure I (https://cea.nic.in/api/cdm-report-version/view-pdf/en/82)."
     },
     {
+      "id": "grid_india_fy2024_25",
+      "label": "Indian grid electricity, FY 2024-25",
+      "category": "electricity",
+      "scope": 2,
+      "value": 0.71,
+      "unit": "kg CO2/kWh",
+      "quality": "official",
+      "source_name": "CEA CO2 Baseline Database for the Indian Power Sector, User Guide v22.0 (Aug 2026), Annexure I",
+      "source_url": "https://cea.nic.in/api/cdm-report-version/view-pdf/en/82",
+      "source_year": 2026,
+      "valid_for": {
+        "from": "2024-04-01",
+        "to": "2025-03-31"
+      },
+      "notes": "All-India weighted average incl. renewables (1,235.96 Mt / 1,740.54 BU = 0.710). CO2 only, generation side. v22 revised FY 2024-25 with actual captive data. Approved by the team on 2026-10-28 (secondary sites had disagreed: 0.71 vs 0.83)."
+    },
+    {
       "id": "grid_india_fy2025_26",
       "label": "Indian grid electricity, FY 2025-26",
       "category": "electricity",
@@ -92,13 +109,13 @@
       "label": "LPG (cooking gas)",
       "category": "fuel",
       "scope": 1,
-      "value": 2.98,
+      "value": 2.985,
       "unit": "kg CO2/kg",
-      "quality": "unverified",
-      "source_name": "Unverified: recollection of the IPCC 2006 default (brief section 6.4)",
-      "source_url": "",
+      "quality": "derived",
+      "source_name": "IPCC 2006 Guidelines, Vol 2 Energy, Ch 1: Table 1.4 (63,100 kg CO2/TJ) × Table 1.2 (47.3 TJ/Gg)",
+      "source_url": "https://www.ipcc-nggip.iges.or.jp/public/2006gl/pdf/2_Volume2/V2_1_Ch1_Introduction.pdf",
       "source_year": 2006,
-      "notes": "Placeholder from the brief. Proposed replacement (awaiting team approval): 2.985 kg CO2/kg derived from IPCC 2006 Vol 2 Ch 1, Table 1.4 (63,100 kg CO2/TJ) x Table 1.2 (47.3 TJ/Gg). See docs/UNVERIFIED.md."
+      "notes": "Derived by us: 63,100 kg CO2/TJ × 47.3 TJ/Gg = 2,984,630 kg CO2/Gg ≈ 2.985 kg CO2/kg. IPCC global defaults, not India-specific. Replaced the earlier unverified 2.98 placeholder; approved by the team on 2026-10-28."
     },
     {
       "id": "metro_india",

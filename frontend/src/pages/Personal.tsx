@@ -111,7 +111,7 @@ export default function Personal() {
             <section className="mt-6 flex items-center justify-between gap-4 rounded-xl border border-line px-4 py-3">
               <div>
                 <p className="text-sm">Include unverified items</p>
-                <p className="text-xs text-muted">LPG, metro and waste factors are not from official Indian sources yet.</p>
+                <p className="text-xs text-muted">The metro and waste factors are not from official Indian sources yet.</p>
               </div>
               <button role="switch" aria-checked={includeUnverified} onClick={() => setIncludeUnverified((v) => !v)}
                 className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${includeUnverified ? "bg-accent" : "bg-line"}`}>

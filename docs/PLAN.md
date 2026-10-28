@@ -58,5 +58,5 @@ The database stores inputs only. All results are recomputed by the engine on req
 ## Questions for the team (none block Stage 1)
 
 1. **Deploy target?** Assumed: Render free web service (one Python service that builds the frontend). See DEPLOY.md.
-2. **Grid factor for FY 2024-25:** CEA v22 Annexure I lists 0.710. Ship it as official? (Not shipped until you say yes.)
+2. ~~Grid factor for FY 2024-25~~ Resolved 2026-10-28: 0.710 shipped as official.
 3. **Stage 7 LLM provider and keys?** Only needed for Session D.

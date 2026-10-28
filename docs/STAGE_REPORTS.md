@@ -12,3 +12,7 @@
 - Tests: `pytest -q` → 42 passed (all six 6.6 vectors, lookup fallbacks, uncertainty rule, toggle, API). `npm run typecheck` clean.
 - Browser checks (in-app browser, 375 px and desktop): metro line panel shows formula + OECD link; toggle 114.6 kg → 94.8 kg; editing kWh 121 → 242 gives 196.3 kg (+121 × 0.675).
 - Unverified: LPG 2.98 (proposal 2.985 derived, IPCC), metro 0.024 (OECD LCA, life-cycle), waste 0.497 (UK DESNZ 2025). Not switched.
+
+## Factor update after Session A (team-approved 2026-10-28)
+- Shipped `grid_india_fy2024_25` = 0.710 (official, CEA v22 Annexure I). LPG `fuel_lpg` 2.98 unverified → 2.985 derived (IPCC 2006). Metro and waste stay unverified.
+- `pytest -q` → 43 passed (FY 2024-25 lookup added; gap-year rule now tested with a synthetic list). Browser: 62 factors; Oct 2026 = 114.6 kg all / 107.4 kg verified-only; LPG ±15%, no flag.

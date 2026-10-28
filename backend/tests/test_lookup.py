@@ -24,8 +24,16 @@ def test_after_latest_uses_latest_and_says_so():
     assert r.note == "latest published (FY 2025-26)"
 
 
-def test_unshipped_year_uses_previous():
-    r = factor_for(F, "grid_india", date(2024, 10, 15))   # FY 2024-25 is not shipped
+def test_inside_fy2024_25():
+    r = factor_for(F, "grid_india", date(2024, 10, 15))
+    assert r.factor.value == 0.710 and not r.is_fallback
+    assert r.note == "FY 2024-25"
+
+
+def test_gap_year_uses_previous():
+    # Drop FY 2024-25 to simulate a year we do not ship.
+    without = [f for f in F if f.id != "grid_india_fy2024_25"]
+    r = factor_for(without, "grid_india", date(2024, 10, 15))
     assert r.factor.value == 0.727 and r.is_fallback
     assert "FY 2023-24" in r.note
 
