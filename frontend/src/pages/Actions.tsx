@@ -4,6 +4,7 @@ import type { PersonalInputs, Prices, RankResponse, RankedAction } from "../type
 import { debounced, inr, kg, monthLabel } from "../format";
 import { SampleBanner } from "../components/Badges";
 import { Card, NumField, PageHeader } from "../components/ui";
+import { WhyThis } from "../components/AiBits";
 
 const EFFORT_DOT: Record<string, string> = { Easy: "●○○", Medium: "●●○", Hard: "●●●" };
 
@@ -13,7 +14,7 @@ function Money({ a }: { a: RankedAction }) {
     : <span>{inr(a.rupees_saved_year)}/yr</span>;
 }
 
-function ActionRow({ a, checked, onCheck }: { a: RankedAction; checked: boolean; onCheck: () => void }) {
+function ActionRow({ a, checked, onCheck, inputs, prices }: { a: RankedAction; checked: boolean; onCheck: () => void; inputs: PersonalInputs; prices: Prices }) {
   const [open, setOpen] = useState(false);
   return (
     <li className="py-4">
@@ -41,6 +42,7 @@ function ActionRow({ a, checked, onCheck }: { a: RankedAction; checked: boolean;
                   <li key={s.name}><span className="text-warn">! unverified</span> {s.name}: {s.value} {s.unit} ({s.note})</li>
                 ))}</ul>
               )}
+              <WhyThis actionId={a.id} inputs={inputs} prices={prices} />
             </div>
           )}
         </div>
@@ -112,7 +114,7 @@ export default function Actions() {
             </Card>
           )}
           <ul className="mt-4 divide-y divide-line border-y border-line">
-            {r.ranked.map((a) => <ActionRow key={a.id} a={a} checked={combine.includes(a.id)} onCheck={() => toggle(a.id)} />)}
+            {r.ranked.map((a) => <ActionRow key={a.id} a={a} checked={combine.includes(a.id)} onCheck={() => toggle(a.id)} inputs={baseline} prices={prices} />)}
           </ul>
           <p className="mt-4 text-xs text-muted">
             Saving percentages, prices and one-off costs are placeholders (flagged unverified) until the team sources them.

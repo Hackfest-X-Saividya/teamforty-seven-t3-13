@@ -15,6 +15,8 @@ const Methodology = lazy(() => import("./pages/Methodology"));
 const OrgOverview = lazy(() => import("./pages/org/OrgOverview"));
 const OrgFacility = lazy(() => import("./pages/org/OrgFacility"));
 const OrgCompare = lazy(() => import("./pages/org/OrgCompare"));
+const BillScan = lazy(() => import("./pages/BillScan"));
+const IotPlanner = lazy(() => import("./pages/IotPlanner"));
 
 const LINKS = [
   { to: "/", label: "Footprint" },
@@ -24,7 +26,9 @@ const LINKS = [
   { to: "/campus", label: "Campus" },
   { to: "/campus/simulator", label: "Simulator" },
   { to: "/campus/plan", label: "Plan" },
+  { to: "/campus/iot", label: "IoT lab" },
   { to: "/org", label: "Organization" },
+  { to: "/bill", label: "Bill scan" },
   { to: "/report", label: "Report" },
   { to: "/methodology", label: "Method" },
 ];
@@ -76,6 +80,8 @@ export default function App() {
               <Route path="/org" element={<OrgOverview />} />
               <Route path="/org/facility/:id" element={<OrgFacility />} />
               <Route path="/org/compare" element={<OrgCompare />} />
+              <Route path="/bill" element={<BillScan />} />
+              <Route path="/campus/iot" element={<IotPlanner />} />
               <Route path="*" element={<Personal />} />
             </Routes>
           </Suspense>

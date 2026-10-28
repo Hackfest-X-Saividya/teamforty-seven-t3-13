@@ -5,6 +5,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 
+from app.ai import api as ai_api
 from app.api import campus, demo, factors, org, personal, report, stage2
 from app.data.seed import seed_all
 from app.db import init_db
@@ -28,6 +29,7 @@ app.include_router(campus.router)
 app.include_router(report.router)
 app.include_router(demo.router)
 app.include_router(org.router)
+app.include_router(ai_api.router)   # stage 7; LLM calls only when AI_ENABLED=1
 
 
 @app.get("/{path:path}", include_in_schema=False)

@@ -68,6 +68,14 @@
 4. Press Tab from the top of any page. A "Skip to content" link appears, then a visible focus ring moves through the controls.
 5. Stop the backend while a page is open, then change an input. A clear error message appears, not a blank page.
 
+## Stage 7 (AI, branch stage-7-ai)
+Without keys (default):
+1. /actions → open an action → "Why this action?". Expect "Plain summary (no AI)" with 3 numbered sources linking to the PDFs and page numbers.
+2. /bill → "Try the demo bill". Expect fields with confidence; "amount inr … 62% sure" asked as a question. Edit if needed → "These are correct" → "Saved 128 kWh as a measured reading for 2026-10". Footprint shows Electricity MEASURED 128 kWh. Then Reset demo data.
+3. /bill "Upload a photo" is disabled with the reason shown.
+4. /campus/plan and /history show "Unusual months (statistics)".
+5. /campus/iot: 15 ESP32 + sensors + 4 soldering irons at 30% for 3 h. Room bars (AC, fans, lights) dwarf the bench; tap a bar for its formula.
+With keys (team only): set AI_ENABLED=1 and GEMINI_API_KEY in the server environment, restart, repeat 1–2 with a real bill photo. The label should say "Written by Gemini…". Then run app/ai/eval_bills.py on at least 5 real bills from different states and record the printed hit rate.
 ## Stage 8 (organization mode, branch stage-8-org)
 1. Nav → Organization. Expect SAMPLE banner, the boundary note, total 359.28 t for Nov 2025 – Oct 2026, target card "4.0% lower than the baseline: 27% of the 15% target".
 2. By facility: Training campus 136.81 t (same as Campus mode), Pune office 131.12 t, Bengaluru office 91.34 t. By scope and by category add up to the total.

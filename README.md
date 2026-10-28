@@ -3,8 +3,10 @@
 A carbon footprint tracker for Indian students and campuses (Hack Fest 2026, PS-01). Every number shows its formula, its emission factor, the factor's source and year, and an illustrative ± range.
 
 - **Personal mode**: enter electricity, trips, cooking gas/fuel and waste; see the total, the biggest source, a trip what-if, ranked actions, and progress month by month with a before/after comparison.
-- **Organization mode** (branch stage-8-org): facilities across cities with scope 1/2/limited-3 totals, year-on-year, target progress and facility comparison. Indicative; not a complete GHG Protocol inventory; not BRSR-ready.
+- **Organization mode**: facilities across cities with scope 1/2/limited-3 totals, year-on-year, target progress and facility comparison. Indicative; not a complete GHG Protocol inventory; not BRSR-ready.
 - **Campus mode**: rooms with fans, lights, ACs and lab gear plus schedules → predicted kWh and CO2e per room; a baseline-vs-proposed simulator; a predicted-vs-bill check; a reduction target planner; a printable report and CSV.
+
+- **Optional AI** (off by default): cited "why this action?" explanations, bill-photo scanning with human confirmation, unusual-month statistics and an IoT lab planner. Set `AI_ENABLED=1` plus a Gemini, Groq or OpenRouter key (see `.env.example`); every feature has a non-AI fallback, and the AI never produces an emissions number.
 
 All figures shipped with the app are **SAMPLE DATA** and are labelled so on every page.
 
