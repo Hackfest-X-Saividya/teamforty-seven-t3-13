@@ -3,10 +3,10 @@
 Carbon footprint tracker (Hack Fest 2026, PS-01). Read PROJECT_BRIEF.md in full first; it is the source of truth.
 
 ## Current stage
-- Done: Stages 0–4 (tags s0…s4-complete). Stage 4: engine reconcile.py, planner.py; data campus_actions.json; page Plan.
-- Done: Stage 5 (s5-complete): api/report.py; pages Report, Methodology. Next: Stage 6 (polish, v1-demo).
-- Built: personal dashboard `/`, Progress, Trips, Actions, Campus, Simulator. S2/S3 files: engine trips, scenario, actions,
-  history, campus; data actions.json, appliances.json, sample_campus.json (placeholders flagged); api/stage2.py, api/campus.py
+- Done: Stages 0–6 (tags s0…s6-complete, v1-demo). FEATURE FREEZE: bug fixes only from here.
+- Next: Session D (Stage 7, AI) on branch stage-7-ai, only if the team wants it.
+- Pages: Footprint `/`, Progress, Trips, Actions, Campus, Simulator, Plan, Report, Method. Engine modules are listed in
+  docs/ARCHITECTURE.md; placeholder data files: actions.json, campus_actions.json, appliances.json
 - Factors: 62 (grid FY23-24/24-25/25-26 official; LPG derived; metro, waste unverified, team decision 2026-10-28)
 
 ## Rules (brief section 3, short form)

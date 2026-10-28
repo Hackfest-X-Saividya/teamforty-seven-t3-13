@@ -60,3 +60,10 @@
 3. Click "Download CSV". Expect campusledger-report.csv with columns mode … formula; campus and personal rows.
 4. Open /methodology. Expect every factor (62) grouped by category, each with value, quality, scope and a source link; metro and waste show UNVERIFIED.
 5. The "Unverified placeholders" table at the bottom lists tariffs, action assumptions and appliance wattages.
+
+## Stage 6 (freeze and polish)
+1. Footer → "Reset demo data" → confirm. Page reloads; Oct total is back to 114.6 kg; seminar fans back to 75 W assumed.
+2. Stop the server, delete `backend/campusledger.db`, start again. All sample data is back (cold start).
+3. On a phone (or 375-px window) open every nav link. No sideways scrolling; nav row scrolls.
+4. Press Tab from the top of any page. A "Skip to content" link appears, then a visible focus ring moves through the controls.
+5. Stop the backend while a page is open, then change an input. A clear error message appears, not a blank page.

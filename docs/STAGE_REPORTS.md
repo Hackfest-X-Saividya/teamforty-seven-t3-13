@@ -38,3 +38,8 @@
 - Built: GET /api/report (bundle), GET /api/report.csv, GET /api/methodology (from factors.json + data files). Pages /report (print CSS, PDF + CSV buttons) and /methodology.
 - Tests: 77 passed (methodology lists exactly the shipped factor ids, all with links; report bundle; CSV has campus + personal rows with formulas).
 - PDF: headless Chrome `--print-to-pdf` of /report → 4 pages; page 1 rendered with `sips` and checked: white background, no nav/buttons, tables intact.
+
+## Stage 6: Freeze and polish (budget ~3h, actual ~0.05h wall clock, 14:29 to 14:32 IST)
+- Built: reset endpoint + footer button, lazy-loaded routes, error boundary, skip link, focus ring, reduced motion, wrapping mobile header, README, ARCHITECTURE, DEMO_SCRIPT (with backup recording outline).
+- Checks: 78 tests passed (incl. reset restores months, markers, rooms, wattages). 375-px pass over all 9 routes: scrollWidth = 375, no error states, no console errors. Fresh clone gate with a missing DB seeds everything (cold start).
+- Not done: a real phone test, a screen-reader pass, Lighthouse scores (not run).

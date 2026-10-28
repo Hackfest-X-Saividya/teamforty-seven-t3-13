@@ -39,3 +39,6 @@ Each entry: what, why, and whether it deviates from the brief.
 35. **Report covers both modes:** campus baseline + rooms, the planner at a 20% target (`/api/report?target_pct=`), the sample student's latest month and top 3 actions, then caveats and every placeholder. The placeholder list is read from the data files at request time so it can't go stale.
 36. **Printing** uses `@media print` to switch the colour tokens to a light paper palette, hide navigation and buttons, and print link URLs after source names.
 37. **CSV** has one row per emission line (campus loads, site fuel, personal lines) with formula, factor, quality, scope, provenance, band and source URL.
+38. **Reset demo data** = `POST /api/demo/reset` (re-seeds the sample profile, months, markers and campus). The footer button asks for confirmation.
+39. **Pages load on demand** (`React.lazy`). First load 264 kB (84 kB gzip); the chart library is a separate 349 kB chunk. Vite's size warning is gone.
+40. **Accessibility basics:** skip link, labelled nav, visible focus ring, reduced-motion support, an error boundary per page, text labels next to every colour.
