@@ -27,10 +27,11 @@ export const NAV: Record<Mode, { title: string; items: Item[] }> = {
     title: "Campus",
     items: [
       { to: "/campus", label: "Dashboard", icon: "home", end: true },
+      { to: "/campus/bills", label: "Electricity bills", icon: "file" },
       { to: "/campus/rooms", label: "Buildings & equipment", icon: "building" },
       { to: "/campus/transport", label: "Transport", icon: "bus" },
       { to: "/campus/simulator", label: "Simulations", icon: "sliders" },
-      { to: "/campus/plan", label: "Targets & bills", icon: "target" },
+      { to: "/campus/plan", label: "Targets & planner", icon: "target" },
       { to: "/campus/labs", label: "Labs", icon: "chip" },
       { to: "/campus/report", label: "Reports", icon: "file" },
       { to: "/campus/settings", label: "Settings", icon: "settings" },
@@ -40,6 +41,7 @@ export const NAV: Record<Mode, { title: string; items: Item[] }> = {
     title: "Organization",
     items: [
       { to: "/org", label: "Dashboard", icon: "home", end: true },
+      { to: "/org/bills", label: "Electricity bills", icon: "file" },
       { to: "/org/compare", label: "Facilities", icon: "compare" },
       { to: "/org/transport", label: "Fleet & commuting", icon: "bus" },
       { to: "/org/report", label: "Reports", icon: "file" },

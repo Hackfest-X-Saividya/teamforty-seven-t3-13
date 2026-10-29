@@ -239,3 +239,23 @@ class PointAdjustment(SQLModel, table=True):
     detail_json: str = "{}"
     seen: bool = False
     created_at: float
+
+
+class InstitutionBill(SQLModel, table=True):
+    """An electricity bill for a campus or an organisation facility, from email (n8n) or a PDF, waiting for an
+    administrator to confirm it. Confirmed bills are written into the campus / organisation document."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    owner_kind: str                   # campus / organization
+    doc_id: int
+    facility_id: str = ""             # organisation facility (empty for a campus)
+    source: str                       # n8n-gmail / pdf-upload
+    source_ref: str = ""
+    provider: str = ""
+    period_start: str = ""
+    period_end: str = ""
+    kwh: Optional[float] = None
+    amount_inr: Optional[float] = None
+    issues_json: str = "[]"
+    status: str = "pending"
+    received_at: float
+    decided_at: Optional[float] = None

@@ -61,7 +61,7 @@ export default function CampusOverview() {
 
       <section className="surface mt-5 rounded-[28px] p-5 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3"><div><Kicker>Electricity</Kicker><h2 className="mt-1 font-serif text-2xl">Predicted vs measured, month by month</h2></div>
-          <Link to="/campus/plan" className="text-sm text-accent">Targets & bills →</Link></div>
+          <Link to="/campus/bills" className="text-sm text-accent">Bills →</Link></div>
         <div className="mt-2 flex gap-5 text-xs text-muted" aria-hidden>
           <span className="flex items-center gap-2"><svg width="22" height="6"><line x1="0" y1="3" x2="22" y2="3" stroke="var(--series-base)" strokeWidth="2" strokeDasharray="4 3" /></svg>Predicted (year ÷ 12)</span>
           <span className="flex items-center gap-2"><svg width="22" height="6"><line x1="0" y1="3" x2="22" y2="3" stroke="var(--series-prop)" strokeWidth="2.5" /></svg>Measured (bills)</span>

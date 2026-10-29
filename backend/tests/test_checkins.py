@@ -66,3 +66,11 @@ def test_checkins_api_goal_and_cross_check():
         c.post("/api/me/inputs/electricity", json={"period": "2026-09", "kwh": 160, "provenance": "measured", "replace": True})
         assert c.get("/api/me/alerts").json()["alerts"] == []
         assert c.get("/api/me/targets/ai").json()["source"] == "engine"        # AI off in tests: engine order
+
+
+def test_impact_uses_only_measured_bills_without_overlap():
+    with TestClient(app) as c:
+        r = c.get("/api/me/impact").json()
+        assert r["has_data"] and r["months_compared"] * 2 <= r["measured_months"]
+        assert r["first_period"].split(" to ")[1] < r["last_period"].split(" to ")[0]
+        assert "not proof" in r["note"]

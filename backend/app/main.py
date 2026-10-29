@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 
 from app.ai import api as ai_api
 from app import auth
-from app.api import campus, dashboards, demo, factors, home, ingest, me, org, personal, report, stage2, tools, transport
+from app.api import campus, dashboards, demo, factors, home, ingest, inst_bills, me, org, personal, report, stage2, tools, transport
 from app.data.seed import seed_all
 from app.db import init_db
 
@@ -52,6 +52,7 @@ app.include_router(stage2.router)
 app.include_router(campus.router)
 app.include_router(report.router)
 app.include_router(demo.router)
+app.include_router(inst_bills.router)   # campus / organisation bill imports (admins confirm)
 app.include_router(dashboards.router)   # before org/campus so /api/org/overview is not taken by a path parameter
 app.include_router(org.router)
 app.include_router(ai_api.router)   # stage 7; LLM calls only when AI_ENABLED=1

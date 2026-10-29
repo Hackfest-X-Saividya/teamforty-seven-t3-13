@@ -25,6 +25,7 @@ const OrgCompare = lazy(() => import("./pages/org/OrgCompare"));
 const BillScan = lazy(() => import("./pages/BillScan"));
 const IotPlanner = lazy(() => import("./pages/IotPlanner"));
 const Labs = lazy(() => import("./pages/campus/Labs"));
+const BillsPage = lazy(() => import("./pages/campus/BillsPage"));
 const JoinInstitution = lazy(() => import("./pages/JoinInstitution"));
 
 function Member({ kind, children }: { kind: "campus" | "organization"; children: React.ReactNode }) {
@@ -60,6 +61,7 @@ function Signed() {
             <Route path="/campus/transport" element={<Member kind="campus"><TransportPage kind="campus" /></Member>} />
             <Route path="/campus/simulator" element={<Member kind="campus"><Simulator /></Member>} />
             <Route path="/campus/plan" element={<Member kind="campus"><Plan /></Member>} />
+            <Route path="/campus/bills" element={<Member kind="campus"><BillsPage kind="campus" /></Member>} />
             <Route path="/campus/labs" element={<Member kind="campus"><Labs /></Member>} />
             <Route path="/campus/iot" element={<Member kind="campus"><IotPlanner /></Member>} />
             <Route path="/campus/report" element={<Member kind="campus"><Report /></Member>} />
@@ -68,6 +70,7 @@ function Signed() {
             <Route path="/org" element={<Member kind="organization"><OrgOverview /></Member>} />
             <Route path="/org/compare" element={<Member kind="organization"><OrgCompare /></Member>} />
             <Route path="/org/facility/:id" element={<Member kind="organization"><OrgFacility /></Member>} />
+            <Route path="/org/bills" element={<Member kind="organization"><BillsPage kind="org" /></Member>} />
             <Route path="/org/transport" element={<Member kind="organization"><TransportPage kind="org" /></Member>} />
             <Route path="/org/report" element={<Member kind="organization"><Report /></Member>} />
             <Route path="/org/settings" element={<Settings mode="organization" />} />

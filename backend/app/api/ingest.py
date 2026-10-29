@@ -97,6 +97,8 @@ class BillIn(BaseModel):
     bill_amount: Optional[Any] = None
     source: str = Field(default="n8n-gmail", max_length=40)
     source_ref: str = Field(default="", max_length=200)      # Gmail message id
+    scope: str = Field(default="personal", pattern="^(personal|campus|organization)$")   # whose bill it is
+    facility_id: str = Field(default="", max_length=60)      # organisation bills: which facility
 
 
 def _token_user(authorization: Optional[str]) -> User:
@@ -120,6 +122,17 @@ def ingest_bill(body: BillIn, authorization: Optional[str] = Header(default=None
     if fields["kwh"] is None and not fields["period_end"]:
         raise HTTPException(status_code=422, detail="No kWh and no billing period end date: nothing to import.")
     issues = validate_fields(fields)
+    if body.scope != "personal":
+        # A campus / organisation bill: the token's owner must be that institution's administrator.
+        from app.api.inst_bills import _check_facility, queue_institution_bill
+        from app.auth import _principal
+        with session() as s:
+            m = _principal(s, user).memberships.get(body.scope)
+        if m is None or m.role != "admin":
+            raise HTTPException(status_code=403, detail=f"This token's owner is not a {body.scope} administrator.")
+        _check_facility(body.scope, m.doc_id, body.facility_id)
+        return queue_institution_bill(body.scope, m.doc_id, body.facility_id, body.source, body.source_ref, str(body.provider or ""),
+                                      fields["period_start"], fields["period_end"], fields["kwh"], fields["amount_inr"], issues)
     return queue_bill(user.profile_id, "electricity", body.source, body.source_ref, str(body.provider or ""),
                       fields["period_start"], fields["period_end"], fields["kwh"], None, fields["amount_inr"], issues)
 

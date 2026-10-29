@@ -591,3 +591,42 @@ def coach(ai: bool = True, who: Principal = Depends(current_user)) -> dict:
             "text": text, "source": source, "ai_available": ai_enabled(),
             "note": "Projection = average of your last 3 months (statistics, not AI). Actions are ranked by the engine; "
                     + ("the wording is AI-written and checked against the engine's numbers." if source != "template" else "AI phrasing is off, so this is a plain summary.")}
+
+
+# ---------- observed impact (measured bills only) ----------
+
+@router.get("/impact")
+def impact(who: Principal = Depends(current_user)) -> dict:
+    """What the user's own bills show changed: the earliest billed months against the latest (up to three each, never
+    overlapping), using only
+    MEASURED electricity readings, plus the whole-footprint change from the engine. An observed change, not proof that
+    any action caused it (season, guests and weather also move bills)."""
+    from app.engine.lookup import factor_for
+    factors = load_factors()
+    with session() as s:
+        recs = _records(s, who.profile_id)
+        done = len(s.exec(select(DailyTarget).where(DailyTarget.profile_id == who.profile_id, DailyTarget.completed == True)).all())  # noqa: E712
+    measured = [(p, r.electricity.kwh) for p, r in sorted(recs.items()) if r.electricity and r.electricity.provenance == "measured"]
+    out: dict = {"has_data": len(measured) >= 4, "is_sample": who.is_sample, "targets_completed": done,
+                 "measured_months": len(measured), "months": len(recs)}
+    if len(measured) < 4:
+        out["note"] = "Needs at least four months of measured electricity bills to compare."
+        return out
+    h = min(3, len(measured) // 2)                 # earliest vs latest months, never overlapping
+    first, last = measured[:h], measured[-h:]
+    def kg(rows):
+        return sum(k * factor_for(factors, "grid_india", date(int(p[:4]), int(p[5:]), 15)).factor.value for p, k in rows) / len(rows)
+    fk, lk = sum(k for _, k in first) / h, sum(k for _, k in last) / h
+    tot = {p: personal_footprint(r, factors).all.total_kg for p, r in recs.items()}
+    ps = sorted(tot)
+    ht = min(3, len(ps) // 2)
+    tf, tl = sum(tot[p] for p in ps[:ht]) / ht, sum(tot[p] for p in ps[-ht:]) / ht
+    out.update({
+        "first_period": f"{first[0][0]} to {first[-1][0]}", "last_period": f"{last[0][0]} to {last[-1][0]}", "months_compared": h,
+        "kwh_first": fk, "kwh_last": lk, "kwh_change_pct": (lk - fk) / fk if fk else 0.0,
+        "electricity_kg_first": kg(first), "electricity_kg_last": kg(last),
+        "footprint_kg_first": tf, "footprint_kg_last": tl, "footprint_change_pct": (tl - tf) / tf if tf else 0.0,
+        "note": "Averages per month from your own bills (measured) and the engine. An observed change, not proof of cause: "
+                "season, guests and weather also move bills.",
+    })
+    return out

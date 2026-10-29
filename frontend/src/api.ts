@@ -189,3 +189,16 @@ export const daily = {
   seen: (id: number) => j<{ seen: number }>(post(`/api/me/alerts/${id}/seen`, {})),
   aiOrder: (day: string) => j<{ order: string[]; notes: Record<string, string>; source: string }>(fetch(`/api/me/targets/ai?day=${day}`)),
 };
+
+// ---- Campus / organisation bills (admins add and confirm) ----
+export interface InstBills { can_edit: boolean; facilities: { id: string; name: string; linked_campus: boolean }[];
+  recorded: { period: string; kwh: number; facility_id: string; facility: string }[];
+  pending: { id: number; facility_id: string; source: string; source_label: string; provider: string; period_start: string; period_end: string; kwh: number | null; amount_inr: number | null; issues: string[]; received_at: number }[] }
+export const instBills = {
+  list: (k: "campus" | "org") => j<InstBills>(fetch(`/api/${k}/bills`)),
+  pdf: (k: "campus" | "org", file: File, facility_id = "") => { const fd = new FormData(); fd.append("file", file); if (k === "org") fd.append("facility_id", facility_id);
+    return j<{ status: string; id: number; reading: BillReading }>(fetch(`/api/${k}/bills/pdf`, { method: "POST", body: fd })); },
+  manual: (k: "campus" | "org", b: { period: string; kwh: number; facility_id?: string; replace?: boolean }) => j<{ saved_period: string }>(post(`/api/${k}/bills/manual`, b)),
+  confirm: (k: "campus" | "org", id: number, b: { period_end: string; kwh: number; facility_id?: string; replace?: boolean }) => j<{ saved_period: string }>(post(`/api/${k}/bills/imports/${id}/confirm`, b)),
+  reject: (k: "campus" | "org", id: number) => j<{ rejected: number }>(post(`/api/${k}/bills/imports/${id}/reject`, {})),
+};
