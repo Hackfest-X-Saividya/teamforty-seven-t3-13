@@ -60,7 +60,8 @@ def get_engine():
 
 # Columns added after a table first shipped. create_all() never alters an existing table, so add them here
 # (additive only; existing rows keep their data and get the default).
-ADDED_COLUMNS = {"importedbill": [("kind", "VARCHAR NOT NULL DEFAULT 'electricity'"), ("quantity", "FLOAT")]}
+ADDED_COLUMNS = {"importedbill": [("kind", "VARCHAR NOT NULL DEFAULT 'electricity'"), ("quantity", "FLOAT")],
+                 "user": [("ai_off", "BOOLEAN NOT NULL DEFAULT 0")]}
 
 
 def init_db() -> None:
@@ -87,6 +88,7 @@ class User(SQLModel, table=True):
     password_hash: str              # pbkdf2_sha256$iterations$salt$hash
     profile_id: int = Field(foreign_key="profile.id")   # the user's own personal-mode data
     is_sample: bool = False
+    ai_off: bool = False            # this person opted out of AI features
 
 
 class Institution(SQLModel, table=True):
@@ -259,3 +261,13 @@ class InstitutionBill(SQLModel, table=True):
     status: str = "pending"
     received_at: float
     decided_at: Optional[float] = None
+
+
+class WeatherMonth(SQLModel, table=True):
+    """Cached monthly cooling demand for a ~10 km grid cell (Open-Meteo archive), so a bill check needs no repeat calls."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    cell: str = Field(index=True)        # "12.9,77.6" (lat/lon rounded to 0.1°)
+    period: str                          # YYYY-MM
+    mean_c: float
+    cdd: float                           # cooling degree-days above the base temperature
+    days: int

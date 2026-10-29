@@ -4,7 +4,7 @@ import json
 from datetime import date, timedelta
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlmodel import select
 
@@ -90,6 +90,10 @@ def get_routes(who: Principal = Depends(current_user)) -> dict:
 
 @router.put("/routes")
 def put_routes(book: RouteBook, who: Principal = Depends(current_user)) -> dict:
+    # Privacy: keep saved places to ~1 km (2 decimals); road distances barely change, the exact home is never stored.
+    for pl in book.places:
+        if pl.lat is not None and pl.lon is not None:
+            pl.lat, pl.lon = round(pl.lat, 2), round(pl.lon, 2)
     known = {f.id: f for f in load_factors()}
     for r in book.routes:
         if not r.outbound:
@@ -572,6 +576,10 @@ def coach(ai: bool = True, who: Principal = Depends(current_user)) -> dict:
     template = (f"Next month looks like about {proj:.1f} kg if things stay as they are. "
                 + (f"The quickest win is '{top[0]['label']}' ({top[0]['kg_year']} kg a year)." if top else ""))
     text, source = template, "template"
+    from app.db import User
+    with session() as s:
+        u = s.get(User, who.user_id)
+        ai = ai and not (u and u.ai_off)        # the person can switch AI off in Settings
     if ai and ai_enabled() and facts in _COACH_CACHE:
         text, source = _COACH_CACHE[facts]
     elif ai and ai_enabled():
@@ -588,7 +596,7 @@ def coach(ai: bool = True, who: Principal = Depends(current_user)) -> dict:
             pass
     return {"has_data": True, "projection_kg": proj, "range_kg": [min(last3), max(last3)], "trend_pct": trend,
             "months": [{"period": m, "kg": t} for m, t in zip(months, totals)], "top_actions": top, "biggest": biggest,
-            "text": text, "source": source, "ai_available": ai_enabled(),
+            "text": text, "source": source, "ai_available": ai_enabled() and ai,
             "note": "Projection = average of your last 3 months (statistics, not AI). Actions are ranked by the engine; "
                     + ("the wording is AI-written and checked against the engine's numbers." if source != "template" else "AI phrasing is off, so this is a plain summary.")}
 
@@ -630,3 +638,79 @@ def impact(who: Principal = Depends(current_user)) -> dict:
                 "season, guests and weather also move bills.",
     })
     return out
+
+
+
+# ---------- privacy: AI switch, export, delete ----------
+
+class PrivacyIn(BaseModel):
+    ai_off: bool
+
+
+@router.get("/privacy")
+def get_privacy(who: Principal = Depends(current_user)) -> dict:
+    from app.ai.config import ai_enabled
+    from app.db import User
+    with session() as s:
+        u = s.get(User, who.user_id)
+    return {"ai_off": bool(u.ai_off), "ai_available": ai_enabled(),
+            "sent_to_ai": "Only numbers and habit names (no name, email or address) for the coach, target order and bill-check wording. "
+                          "Bill photos only if you use photo scan.",
+            "stored": "Your email, name, a hashed password, monthly bills and refills, routes and saved places (rounded to about 1 km), "
+                      "check-in minutes and hours, targets and points."}
+
+
+@router.put("/privacy")
+def put_privacy(b: PrivacyIn, who: Principal = Depends(current_user)) -> dict:
+    from app.db import User
+    with session() as s:
+        u = s.get(User, who.user_id)
+        u.ai_off = b.ai_off
+        s.add(u)
+        s.commit()
+    return {"ai_off": b.ai_off}
+
+
+@router.get("/export")
+def export(who: Principal = Depends(current_user)) -> dict:
+    """Everything stored about this person, as JSON (no password or token hashes)."""
+    from app.db import CheckIn, HomeProfile, ImportedBill, PointAdjustment, RouteDoc, User
+    with session() as s:
+        u = s.get(User, who.user_id)
+        pid = who.profile_id
+        rows = lambda model: [r.model_dump(exclude={"profile_id"}) for r in s.exec(select(model).where(model.profile_id == pid)).all()]  # noqa: E731
+        return {"exported_at": date.today().isoformat(), "account": {"email": u.email, "name": u.name, "ai_off": u.ai_off,
+                "memberships": {k: {"institution": m.institution_name, "role": m.role} for k, m in who.memberships.items()}},
+                "monthly_records": rows(MonthlyRecord), "routes": rows(RouteDoc), "journeys": rows(JourneyLog), "home_routine": rows(HomeProfile),
+                "check_ins": rows(CheckIn), "daily_targets": rows(DailyTarget), "point_adjustments": rows(PointAdjustment),
+                "png_readings": rows(PngReading), "imported_bills": rows(ImportedBill)}
+
+
+class DeleteIn(BaseModel):
+    password: str = Field(min_length=1, max_length=200)
+
+
+@router.post("/account/delete")
+def delete_account(b: DeleteIn, response: Response, who: Principal = Depends(current_user)) -> dict:
+    """Delete the account and everything under it. Needs the password. Demo accounts can't be deleted."""
+    from app.auth import COOKIE, check_secret
+    from app.data.seed import clear_profile
+    from app.db import AuthSession, IngestToken, Membership, Profile, User
+    with session() as s:
+        u = s.get(User, who.user_id)
+        if u.is_sample:
+            raise HTTPException(status_code=403, detail="Demo accounts can't be deleted.")
+        if not check_secret(b.password, u.password_hash):
+            raise HTTPException(status_code=403, detail="That password is not right.")
+        clear_profile(s, u.profile_id)
+        for model in (Membership, AuthSession, IngestToken):
+            for r in s.exec(select(model).where(model.user_id == u.id)):
+                s.delete(r)
+        prof = s.get(Profile, u.profile_id)
+        s.delete(u)
+        s.commit()
+        if prof:
+            s.delete(prof)
+            s.commit()
+    response.delete_cookie(COOKIE, path="/")
+    return {"deleted": True}

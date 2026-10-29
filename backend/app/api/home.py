@@ -210,44 +210,163 @@ def _grid(day: date) -> float:
     return factor_for(load_factors(), "grid_india", day).factor.value
 
 
+def _home_coords(s, pid: int) -> Optional[tuple[float, float]]:
+    from app.db import RouteDoc
+    d = s.exec(select(RouteDoc).where(RouteDoc.profile_id == pid)).first()
+    if not d:
+        return None
+    for pl in json.loads(d.routes_json).get("places", []):
+        if pl.get("label", "").strip().lower() == "home" and pl.get("lat") is not None and pl.get("lon") is not None:
+            return float(pl["lat"]), float(pl["lon"])
+    return None
+
+
+def _ai_on(s, who: Principal) -> bool:
+    from app.ai.config import ai_enabled
+    from app.db import User
+    u = s.get(User, who.user_id)
+    return ai_enabled() and not (u and u.ai_off)
+
+
+def _ai_reason(s, who: Principal, facts: str, fallback: str) -> str:
+    """Two friendly sentences from the AI chain, using only the given facts; rejected (template kept) if it adds any number."""
+    if not _ai_on(s, who):
+        return fallback
+    from app.ai.explain import _numbers
+    from app.ai.providers import AllProvidersFailed, generate
+    prompt = ("Explain this electricity or gas bill check to a student in at most three short, kind sentences. Mention the weather "
+              "adjustment if there is one, say clearly what happened to their EcoPoints and why, and suggest one thing to check. "
+              "Use ONLY numbers that appear in the facts; never add any. Facts: " + facts)
+    try:
+        text, _ = generate(prompt)
+    except AllProvidersFailed:
+        return fallback
+    return fallback if (_numbers(text) - _numbers(facts)) or len(text) > 600 else text.strip()
+
+
+def _upsert(s, who: Principal, period: str, category: str, points: int, reason: str, detail: dict, out: list, facts: str = "") -> None:
+    row = s.exec(select(PointAdjustment).where(PointAdjustment.profile_id == who.profile_id, PointAdjustment.period == period,
+                                               PointAdjustment.category == category)).first()
+    if row and row.points == points:
+        out.append(row)
+        return
+    reason = _ai_reason(s, who, facts or reason, reason)
+    if row:
+        row.points, row.reason, row.detail_json, row.seen = points, reason, json.dumps(detail), False
+    else:
+        row = PointAdjustment(profile_id=who.profile_id, period=period, category=category, points=points, reason=reason,
+                              detail_json=json.dumps(detail), created_at=time.time())
+    s.add(row)
+    out.append(row)
+
+
+def _drop(s, who: Principal, period: str, category: str) -> None:
+    for row in s.exec(select(PointAdjustment).where(PointAdjustment.profile_id == who.profile_id, PointAdjustment.period == period,
+                                                    PointAdjustment.category == category)):
+        s.delete(row)
+
+
+def _cooling_k_from_routine(home: Optional[Home], cdd_base: Optional[float]) -> Optional[float]:
+    """Fallback weather sensitivity before there are enough bills: the routine's fans + AC kWh in a month ÷ that month's CDD."""
+    if not home or not cdd_base:
+        return None
+    cool = sum(a.watts * a.duty * a.usual_hours / 1000 * 30.4 for a in home.appliances
+               if any(w in (a.id + " " + a.label).lower() for w in ("ac", "air con", "fan", "cooler")))
+    return cool / cdd_base if cool > 0 else None
+
+
 def run_checks(s, who: Principal) -> list[PointAdjustment]:
+    """Electricity: claimed kWh vs the drop the bill shows, against the same month last year when there is one
+    (otherwise the previous bill), adjusted for weather at the home address. Gas: claimed kg vs how much longer the
+    cylinder lasted than the one before. Lenient rules either way; points are cut in proportion, or a small bonus is
+    added when the bill confirms the claim. All numbers are deterministic; AI only words the message."""
+    from app.integrations.weather import BASE_C, monthly_cdd, sensitivity
     recs = _records(s, who.profile_id)
     rules = json.loads((Path(__file__).resolve().parents[1] / "data" / "habits.json").read_text(encoding="utf-8"))["rules"]
-    billed = sorted(p for p, r in recs.items() if r.electricity and r.electricity.provenance == "measured")
-    targets = s.exec(select(DailyTarget).where(DailyTarget.profile_id == who.profile_id, DailyTarget.category == "electricity",
-                                               DailyTarget.completed == True)).all()  # noqa: E712
-    out = []
-    for prev, period in zip(billed, billed[1:]):
+    ppt, bonus = rules["points_per_completed_target"], rules.get("verified_bonus_per_target", 2)
+    out: list = []
+    done = s.exec(select(DailyTarget).where(DailyTarget.profile_id == who.profile_id, DailyTarget.completed == True)).all()  # noqa: E712
+
+    # ---- electricity ----
+    kwh = {p: r.electricity.kwh for p, r in recs.items() if r.electricity and r.electricity.provenance == "measured"}
+    billed = sorted(kwh)
+    coords = _home_coords(s, who.profile_id)
+    cdd = monthly_cdd(*coords, billed) if coords and billed else {}
+    k_bills = sensitivity([(cdd[p], kwh[p]) for p in billed if p in cdd])
+    home = load_home(s, who.profile_id)
+    for i, period in enumerate(billed[1:], start=1):
         y, m = (int(x) for x in period.split("-"))
-        mine = [t for t in targets if t.day.startswith(period)]
-        g = _grid(date(y, m, 15))
-        claimed = sum(t.est_kg for t in mine) / g
-        base, actual = recs[prev].electricity.kwh, recs[period].electricity.kwh
-        visible = base - actual
-        existing = s.exec(select(PointAdjustment).where(PointAdjustment.profile_id == who.profile_id, PointAdjustment.period == period,
-                                                        PointAdjustment.category == "electricity")).first()
-        if claimed < MIN_CLAIM_SHARE * base or visible >= CLAIM_VISIBLE * claimed:
-            if existing:                      # the bill was corrected, or it now adds up: give the points back
-                s.delete(existing)
+        last_year = f"{y - 1}-{m:02d}"
+        base_p, base_kind = (last_year, "same month last year") if last_year in kwh else (billed[i - 1], "previous bill")
+        mine = [t for t in done if t.category == "electricity" and t.day.startswith(period)]
+        claimed = sum(t.est_kg for t in mine) / _grid(date(y, m, 15))
+        base, actual = kwh[base_p], kwh[period]
+        k = k_bills if k_bills is not None else _cooling_k_from_routine(home, cdd.get(base_p))
+        weather = k * (cdd[period] - cdd[base_p]) if k is not None and period in cdd and base_p in cdd else 0.0
+        expected = base + weather
+        visible = expected - actual
+        detail = {"baseline_period": base_p, "baseline_kind": base_kind, "baseline_kwh": base, "bill_kwh": actual,
+                  "weather_kwh": round(weather, 1), "expected_kwh": round(expected, 1), "claimed_kwh": round(claimed, 1),
+                  "visible_kwh": round(visible, 1), "targets": len(mine), "earned": len(mine) * ppt,
+                  "cdd_bill": round(cdd.get(period, 0), 1) if period in cdd else None, "cdd_baseline": round(cdd.get(base_p, 0), 1) if base_p in cdd else None,
+                  "weather_source": ("your bills" if k_bills is not None else "your fans and AC routine") if weather else "not available (set a Home address)"}
+        wtxt = (f" Weather adjusted the expectation by {detail['weather_kwh']:+} kWh ({detail['cdd_bill']} vs {detail['cdd_baseline']} cooling degree-days above {BASE_C:g} °C)."
+                if weather else "")
+        facts = (f"Bill month {period}: {actual} kWh. Compared with {base_kind} ({base_p}): {base} kWh.{wtxt} Expected without any action: "
+                 f"{detail['expected_kwh']} kWh. Ticked electricity targets claimed {detail['claimed_kwh']} kWh; the bill shows {detail['visible_kwh']} kWh.")
+        if claimed < MIN_CLAIM_SHARE * base:
+            _drop(s, who, period, "electricity"); _drop(s, who, period, "electricity_verified")
             continue
-        shortfall = min(1.0, (claimed - max(visible, 0)) / claimed)
-        earned = len(mine) * rules["points_per_completed_target"]
-        cut = -round(earned * shortfall)
-        detail = {"baseline_period": prev, "baseline_kwh": base, "bill_kwh": actual, "claimed_kwh": round(claimed, 1),
-                  "visible_kwh": round(visible, 1), "targets": len(mine), "earned": earned}
-        reason = (f"Your {calendar.month_name[m]} bill shows {round(max(visible, 0), 1)} kWh less than {calendar.month_abbr[int(prev[5:])]}, "
-                  f"but your ticked electricity targets claimed about {round(claimed, 1)} kWh. {abs(cut)} EcoPoints were taken back. "
-                  "Weather and guests also change bills; tick only what you did and it evens out.")
-        if existing:
-            if existing.points != cut:
-                existing.points, existing.reason, existing.detail_json, existing.seen = cut, reason, json.dumps(detail), False
-                s.add(existing)
-            out.append(existing)
+        if visible >= CLAIM_VISIBLE * claimed:
+            _drop(s, who, period, "electricity")
+            pts = bonus * len(mine)
+            _upsert(s, who, period, "electricity_verified", pts,
+                    f"Your {calendar.month_name[m]} bill confirms your ticks: {detail['visible_kwh']} kWh lower than expected "
+                    f"({base_kind}{', weather adjusted' if weather else ''}). +{pts} EcoPoints for bill-confirmed targets.", detail, out,
+                    facts + f" Result: confirmed, {pts} bonus EcoPoints.")
         else:
-            a = PointAdjustment(profile_id=who.profile_id, period=period, category="electricity", points=cut, reason=reason,
-                                detail_json=json.dumps(detail), created_at=time.time())
-            s.add(a)
-            out.append(a)
+            _drop(s, who, period, "electricity_verified")
+            shortfall = min(1.0, (claimed - max(visible, 0)) / claimed)
+            cut = -round(len(mine) * ppt * shortfall)
+            _upsert(s, who, period, "electricity", cut,
+                    (f"Your {calendar.month_name[m]} bill was {round(-visible, 1)} kWh higher than expected" if visible < 0 else
+                     f"Your {calendar.month_name[m]} bill shows only {round(visible, 1)} kWh less than expected")
+                    + f" ({base_kind}{', weather adjusted' if weather else ''}), but your ticked electricity targets claimed about {detail['claimed_kwh']} kWh. "
+                    f"{abs(cut)} EcoPoints were taken back. Guests and appliance changes also move bills; tick only what you did and it evens out.",
+                    detail, out, facts + f" Result: {abs(cut)} EcoPoints taken back.")
+
+    # ---- cooking gas: a cylinder should last longer when gas-saving targets were ticked ----
+    refills = sorted((date.fromisoformat(f.id[11:]), f.quantity) for r in recs.values() for f in r.fuels if f.id.startswith("lpg-refill-"))
+    for (d0, kg0), (d1, kg1), (d2, _) in zip(refills, refills[1:], refills[2:]):
+        days0, days1 = (d1 - d0).days, (d2 - d1).days
+        if days0 <= 0 or days1 <= 0:
+            continue
+        rate0 = kg0 / days0                                   # kg a day while the previous cylinder lasted
+        expected_use = rate0 * days1                          # what this cylinder's days would have used at that rate
+        visible = expected_use - kg1                          # kg of gas the cylinder's longer life implies was saved
+        mine = [t for t in done if t.category == "cooking_gas" and d1.isoformat() <= t.day < d2.isoformat()]
+        claimed = sum(t.est_kg for t in mine) / 2.985          # kg CO2 → kg LPG (fuel_lpg factor)
+        key = f"{d1.isoformat()}..{d2.isoformat()}"
+        detail = {"previous_cylinder": f"{d0.isoformat()} → {d1.isoformat()}", "previous_days": days0, "this_cylinder": key.replace("..", " → "),
+                  "this_days": days1, "kg_per_day_before": round(rate0, 3), "expected_kg": round(expected_use, 2), "cylinder_kg": kg1,
+                  "claimed_kg": round(claimed, 2), "visible_kg": round(visible, 2), "targets": len(mine), "earned": len(mine) * ppt}
+        facts = (f"Previous cylinder: {kg0} kg lasted {days0} days. This cylinder: {kg1} kg lasted {days1} days. At the earlier rate these "
+                 f"{days1} days would have used {detail['expected_kg']} kg. Ticked gas targets claimed {detail['claimed_kg']} kg; the refills show "
+                 f"{detail['visible_kg']} kg.")
+        if claimed < MIN_CLAIM_SHARE * expected_use:
+            _drop(s, who, key, "gas"); _drop(s, who, key, "gas_verified")
+            continue
+        if visible >= CLAIM_VISIBLE * claimed:
+            _drop(s, who, key, "gas")
+            pts = bonus * len(mine)
+            _upsert(s, who, key, "gas_verified", pts, f"Your cylinder lasted {days1} days instead of about {round(kg1 / rate0)}: "
+                    f"that confirms your gas-saving ticks. +{pts} EcoPoints.", detail, out, facts + f" Result: confirmed, {pts} bonus EcoPoints.")
+        else:
+            _drop(s, who, key, "gas_verified")
+            cut = -round(len(mine) * ppt * min(1.0, (claimed - max(visible, 0)) / claimed))
+            _upsert(s, who, key, "gas", cut, f"Your ticked gas targets claimed about {detail['claimed_kg']} kg of LPG, but the cylinder lasted "
+                    f"{days1} days, about what the previous one's pace predicts. {abs(cut)} EcoPoints were taken back. Guests and festivals "
+                    "also use more gas; tick only what you did.", detail, out, facts + f" Result: {abs(cut)} EcoPoints taken back.")
     s.commit()
     return out
 
@@ -294,7 +413,9 @@ def targets_ai(day: Optional[date] = None, who: Principal = Depends(current_user
         cuts = s.exec(select(PointAdjustment).where(PointAdjustment.profile_id == who.profile_id)).all()
     sugg = view["suggestions"]
     keys = [x["target_key"] for x in sugg]
-    if not sugg or not ai_enabled():
+    with session() as s:
+        ai_ok = _ai_on(s, who)
+    if not sugg or not ai_ok:
         return {"order": keys, "notes": {}, "source": "engine"}
     stats = {}
     for r in hist:

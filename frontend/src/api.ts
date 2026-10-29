@@ -202,3 +202,11 @@ export const instBills = {
   confirm: (k: "campus" | "org", id: number, b: { period_end: string; kwh: number; facility_id?: string; replace?: boolean }) => j<{ saved_period: string }>(post(`/api/${k}/bills/imports/${id}/confirm`, b)),
   reject: (k: "campus" | "org", id: number) => j<{ rejected: number }>(post(`/api/${k}/bills/imports/${id}/reject`, {})),
 };
+
+// ---- Privacy: AI switch, export, delete ----
+export const privacy = {
+  get: () => j<{ ai_off: boolean; ai_available: boolean; sent_to_ai: string; stored: string }>(fetch("/api/me/privacy")),
+  set: (ai_off: boolean) => j<{ ai_off: boolean }>(put("/api/me/privacy", { ai_off })),
+  exportUrl: "/api/me/export",
+  remove: (password: string) => j<{ deleted: boolean }>(post("/api/me/account/delete", { password })),
+};

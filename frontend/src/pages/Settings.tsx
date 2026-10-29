@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { me } from "../api";
+import { me, privacy } from "../api";
 import { useAuth } from "../auth";
 import { Kicker, PageTitle, btnGhost } from "../components/kit";
 import type { Mode } from "../types";
@@ -50,6 +50,7 @@ export default function Settings({ mode }: { mode: Mode }) {
         )}
 
         {mode === "personal" && <EmailImportSettings />}
+        {mode === "personal" && <PrivacySettings />}
 
         {mode !== "personal" && m && (
           <section className="surface rounded-[28px] p-6">
@@ -66,5 +67,36 @@ export default function Settings({ mode }: { mode: Mode }) {
       {msg && <p role="status" className="mt-4 text-sm text-muted">{msg}</p>}
       {mode !== "personal" && !m && <JoinInstitution kind={mode} />}
     </main>
+  );
+}
+
+function PrivacySettings() {
+  const { signOut } = useAuth();
+  const [p, setP] = useState<Awaited<ReturnType<typeof privacy.get>> | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => { privacy.get().then(setP).catch(() => undefined); }, []);
+  if (!p) return null;
+  const del = () => {
+    const pw = prompt("This permanently deletes your account and all your data. Type your password to confirm.");
+    if (!pw) return;
+    privacy.remove(pw).then(() => signOut()).catch((e: Error) => setMsg(e.message));
+  };
+  return (
+    <section className="surface rounded-[28px] p-6 lg:col-span-2">
+      <Kicker>Privacy</Kicker>
+      <h2 className="mt-1 font-serif text-2xl">Your data</h2>
+      <p className="mt-2 max-w-3xl text-sm text-muted"><span className="font-medium text-text">Stored: </span>{p.stored}</p>
+      <p className="mt-1 max-w-3xl text-sm text-muted"><span className="font-medium text-text">Sent to AI (only if AI is on): </span>{p.sent_to_ai}</p>
+      <label className="mt-4 flex items-center gap-3 text-sm">
+        <input type="checkbox" checked={!p.ai_off} disabled={!p.ai_available}
+          onChange={(e) => privacy.set(!e.target.checked).then((r) => setP({ ...p, ai_off: r.ai_off }))} />
+        Use AI for my coach, target order and bill-check wording{!p.ai_available && " (AI is switched off on this server)"}
+      </label>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <a href={privacy.exportUrl} download="carbon-aura-my-data.json" className={btnGhost}>Download my data</a>
+        <button className={`${btnGhost} hover:border-warn hover:text-warn`} onClick={del}>Delete my account</button>
+      </div>
+      {msg && <p role="alert" className="mt-3 text-sm text-warn">{msg}</p>}
+    </section>
   );
 }

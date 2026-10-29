@@ -64,7 +64,8 @@ def test_checkins_api_goal_and_cross_check():
         assert g["has_goal"] and g["cut_day_kg"] == pytest.approx(g["cut_month_kg"] / 31)
         # the bill is corrected: the cut is refunded
         c.post("/api/me/inputs/electricity", json={"period": "2026-09", "kwh": 160, "provenance": "measured", "replace": True})
-        assert c.get("/api/me/alerts").json()["alerts"] == []
+        a = c.get("/api/me/alerts").json()["alerts"]      # the cut is gone; the bill now confirms the ticks: a small bonus
+        assert [x["category"] for x in a] == ["electricity_verified"] and a[0]["points"] == 10 * 2
         assert c.get("/api/me/targets/ai").json()["source"] == "engine"        # AI off in tests: engine order
 
 
@@ -74,3 +75,61 @@ def test_impact_uses_only_measured_bills_without_overlap():
         assert r["has_data"] and r["months_compared"] * 2 <= r["measured_months"]
         assert r["first_period"].split(" to ")[1] < r["last_period"].split(" to ")[0]
         assert "not proof" in r["note"]
+
+
+@pytest.mark.real_auth
+def test_weather_sensitivity_and_adjusted_check(monkeypatch):
+    from app.integrations import weather
+    assert weather.sensitivity([(10, 100), (40, 130), (70, 160), (100, 190)]) == pytest.approx(1.0)   # 1 kWh per degree-day
+    assert weather.sensitivity([(10, 100), (11, 120)]) is None                                          # too little data
+    # A hotter month: the bill rises, but weather explains it, so the ticks are confirmed rather than cut.
+    hot = {"2026-04": 40.0, "2026-05": 120.0}
+    monkeypatch.setattr(weather, "monthly_cdd", lambda lat, lon, periods: {p: hot[p] for p in periods if p in hot})
+    with TestClient(app) as c:
+        c.post("/api/auth/register", json={"mode": "personal", "email": "weather@example.test", "password": "demo-pass-2026"})
+        book = c.get("/api/me/routes").json()
+        book["places"] = [{"label": "Home", "address": "Bengaluru", "lat": 12.97, "lon": 77.59}]
+        c.put("/api/me/routes", json=book)
+        c.put("/api/me/home", json=HOME.model_dump())                     # AC 1500 W × 0.7 × 4 h: the routine fallback sensitivity
+        c.post("/api/me/inputs/electricity", json={"period": "2026-04", "kwh": 200, "provenance": "measured"})
+        c.post("/api/me/inputs/electricity", json={"period": "2026-05", "kwh": 230, "provenance": "measured"})
+        from app.db import DailyTarget, User, session
+        from sqlmodel import select
+        with session() as s:
+            pid = s.exec(select(User).where(User.email == "weather@example.test")).first().profile_id
+            for i in range(5):
+                s.add(DailyTarget(profile_id=pid, day=f"2026-05-{i + 1:02d}", target_key="ac_24", habit_id="ac_24", label="AC 24",
+                                  category="electricity", est_kg=2.0, completed=True))
+            s.commit()
+        a = c.get("/api/me/alerts").json()["alerts"]
+        assert len(a) == 1 and a[0]["category"] == "electricity_verified"
+        d = a[0]["detail"]
+        assert d["weather_kwh"] > 30 and d["expected_kwh"] > 230 and "routine" in d["weather_source"]
+
+
+@pytest.mark.real_auth
+def test_gas_check_from_refill_intervals():
+    with TestClient(app) as c:
+        c.post("/api/auth/register", json={"mode": "personal", "email": "gascheck@example.test", "password": "demo-pass-2026"})
+        for day in ("2026-07-01", "2026-08-10", "2026-09-19"):           # two cylinders, each 40 days: no longer than before
+            c.post("/api/me/inputs/lpg-refill", json={"day": day, "kg": 14.2, "provenance": "measured"})
+        from app.db import DailyTarget, User, session
+        from sqlmodel import select
+        with session() as s:
+            pid = s.exec(select(User).where(User.email == "gascheck@example.test")).first().profile_id
+            for i in range(10):
+                s.add(DailyTarget(profile_id=pid, day=f"2026-08-{i + 11:02d}", target_key="pressure_cooker", habit_id="pressure_cooker",
+                                  label="Pressure cooker", category="cooking_gas", est_kg=0.6, completed=True))
+            s.commit()
+        a = c.get("/api/me/alerts").json()["alerts"]
+        gas = [x for x in a if x["category"] == "gas"]
+        assert len(gas) == 1 and gas[0]["points"] < 0 and gas[0]["detail"]["claimed_kg"] > 1
+        # the next cylinder lasts much longer: the check confirms instead
+        c.post("/api/me/inputs/lpg-refill", json={"day": "2026-11-18", "kg": 14.2, "provenance": "measured"})
+        with session() as s:
+            for i in range(10):
+                s.add(DailyTarget(profile_id=pid, day=f"2026-09-{i + 20:02d}", target_key="pressure_cooker", habit_id="pressure_cooker",
+                                  label="Pressure cooker", category="cooking_gas", est_kg=0.6, completed=True))
+            s.commit()
+        cats = {x["category"] for x in c.get("/api/me/alerts").json()["alerts"]}
+        assert "gas_verified" in cats

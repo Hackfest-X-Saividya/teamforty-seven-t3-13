@@ -39,6 +39,8 @@ Everything here is seeded as `quality: "unverified"` (or labelled "illustrative"
 | Home appliance presets | AC 1,500 W (0.7 duty), fan 75 W, fridge 150 W (0.4), lights 60 W, laptop 60 W, geyser 2,000 W, TV 100 W, washer 500 W, iron 1,000 W (0.5), microwave 1,200 W | placeholders | Calibrated by your bill. |
 | Bill cross-check rule | at least half of claimed kWh must show; claims under 3% ignored; calibration needs 7 check-in days | app rules | Not emissions numbers. |
 | Sample home routine and check-ins | 12 days (17–28 Oct 2026) | SAMPLE | Made up for the demo. |
+| Cooling base temperature | 22 °C for cooling degree-days | placeholder | Comfort base for Indian homes; not sourced. |
+| Bill-confirmed bonus | +2 EcoPoints per confirmed target | app rule | Not an emissions number. |
 | Solar | not yet used | | |
 
 ## Resolved (team-approved 2026-10-28)

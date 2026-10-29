@@ -62,7 +62,7 @@ export function Heatmap({ rows, cols, now, unit, title, note, updated, onTick }:
   return (
     <section className="surface relative flex h-full flex-col overflow-hidden rounded-[28px] p-5 sm:p-6" aria-label={title}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div><Kicker>Live heatmap</Kicker><h2 className="mt-1 font-serif text-2xl">{title}</h2></div>
+        <div><Kicker>Modelled load · refreshes every minute</Kicker><h2 className="mt-1 font-serif text-2xl">{title}</h2></div>
         <div className="text-right text-xs text-muted">
           <p className="flex items-center justify-end gap-1.5"><span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-accent" /></span>
             {clock.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</p>

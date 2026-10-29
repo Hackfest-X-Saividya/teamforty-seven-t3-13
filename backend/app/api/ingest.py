@@ -291,3 +291,59 @@ def reject_import(import_id: int, who: Principal = Depends(current_user)) -> dic
         s.add(b)
         s.commit()
     return {"rejected": import_id}
+
+
+
+class PdfIn(BaseModel):
+    """For the n8n workflow without Gemini: the PDF itself, read by Carbon Aura's own reader and then discarded."""
+    pdf_base64: str = Field(min_length=100, max_length=7_000_000)
+    kind: str = Field(default="auto", pattern="^(auto|electricity|gas)$")
+    source_ref: str = Field(default="", max_length=200)
+    scope: str = Field(default="personal", pattern="^(personal|campus|organization)$")
+    facility_id: str = Field(default="", max_length=60)
+
+
+@router.post("/ingest/bill-pdf")
+def ingest_pdf(body: PdfIn, authorization: Optional[str] = Header(default=None)) -> dict:
+    """The bill never leaves Carbon Aura: n8n hands over the attachment, our reader extracts the fields (no AI), and the
+    file is dropped. Electricity is tried first (kind=auto), then LPG / PNG."""
+    import base64
+    import binascii
+    from app.integrations.bill_pdf import BillError, read_bill
+    from app.integrations.gas_pdf import read_gas_bill
+    user = _token_user(authorization)
+    try:
+        raw = base64.b64decode(body.pdf_base64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=422, detail="pdf_base64 is not valid base64.")
+    ref = body.source_ref or "sha256:" + hashlib.sha256(raw).hexdigest()
+    errors = []
+    if body.kind in ("auto", "electricity"):
+        try:
+            res = read_bill(raw)
+            f = res["fields"]
+            fields = {"period_start": f["period_start"] or "", "period_end": f["period_end"] or "", "kwh": f["kwh"], "amount_inr": f["amount_inr"]}
+            issues = res["warnings"] + [c["detail"] for c in res["checks"] if c["ok"] is False]
+            issues += [i for i in validate_fields(fields) if i not in issues]
+            if body.scope != "personal":
+                from app.api.inst_bills import _check_facility, queue_institution_bill
+                from app.auth import _principal
+                with session() as s:
+                    m = _principal(s, user).memberships.get(body.scope)
+                if m is None or m.role != "admin":
+                    raise HTTPException(status_code=403, detail=f"This token's owner is not a {body.scope} administrator.")
+                _check_facility(body.scope, m.doc_id, body.facility_id)
+                return queue_institution_bill(body.scope, m.doc_id, body.facility_id, "n8n-gmail", ref, f.get("tariff") or "",
+                                              fields["period_start"], fields["period_end"], f["kwh"], f["amount_inr"], issues)
+            return queue_bill(user.profile_id, "electricity", "n8n-gmail", ref, f.get("tariff") or "", fields["period_start"],
+                              fields["period_end"], f["kwh"], None, f["amount_inr"], issues)
+        except BillError as e:
+            errors.append(e.message)
+    if body.kind in ("auto", "gas") and body.scope == "personal":
+        try:
+            r = read_gas_bill(raw)
+            return queue_bill(user.profile_id, r["kind"], "n8n-gmail", ref, r["supplier"], r["period_start"], r["period_end"], None,
+                              r["quantity"], r["amount_inr"], gas_issues(r["kind"], r["quantity"], r["period_end"]))
+        except BillError as e:
+            errors.append(e.message)
+    raise HTTPException(status_code=422, detail=" ".join(errors) or "Could not read this PDF.")

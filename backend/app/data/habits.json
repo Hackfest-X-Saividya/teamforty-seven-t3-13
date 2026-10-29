@@ -2,6 +2,7 @@
   "_note": "EcoPoints and garden thresholds are APP RULES for motivation, not emissions numbers. Savings shown next to a habit are ESTIMATES from the engine (route swaps use sourced factors; % habits reuse the unverified placeholder percentages in actions.json). Completing a habit never changes your recorded footprint.",
   "rules": {
     "points_per_completed_target": 10,
+    "verified_bonus_per_target": 2,
     "all_targets_bonus": 5,
     "min_targets": 3,
     "max_targets": 5,

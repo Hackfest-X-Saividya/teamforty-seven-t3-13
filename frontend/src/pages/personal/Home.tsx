@@ -82,7 +82,7 @@ function Hero({ d, dash, factors }: { d: Dashboard["current"]; dash: Dashboard; 
           <p id="fp-title" className="text-[12px] font-semibold uppercase tracking-[0.24em] text-[#d4b67a]">{word}</p>
           <p className="mt-1 text-sm text-[#b9c6b8]">{d.window.label}</p>
           <p className="mt-4 font-serif text-[64px] leading-none tracking-tight text-[#f6f0e1] sm:text-[80px]">
-            <CountUp value={d.total_kg} format={(x) => x.toLocaleString("en-IN", { maximumFractionDigits: x < 10 ? 2 : 1 })} />
+            <CountUp value={d.total_kg} format={(x) => x.toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} />
             <span className="ml-2 font-sans text-xl font-normal text-[#c5d2c3]">kg CO₂e</span>
           </p>
           <p className="mt-2 text-sm text-[#c5d2c3]">likely {kg(d.low)} – {kg(d.high)} (illustrative range)</p>

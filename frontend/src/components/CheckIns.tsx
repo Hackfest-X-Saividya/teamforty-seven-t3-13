@@ -88,13 +88,23 @@ export function BillAlerts() {
   if (!a.length) return null;
   return (
     <div className="mt-4 space-y-2">
-      {a.map((x) => (
-        <div key={x.id} role="alert" className="rise flex items-start gap-3 rounded-2xl bg-warn/10 px-4 py-3 text-sm ring-1 ring-warn/30">
-          <Icon name="bolt" size={18} className="mt-0.5 shrink-0 text-warn" />
-          <div className="flex-1"><p className="font-medium text-warn">Bill check, {x.period}: {x.points} EcoPoints</p><p className="mt-0.5 text-text/80">{x.reason}</p></div>
+      {a.map((x) => {
+        const ok = x.points > 0;
+        const gas = x.category.startsWith("gas");
+        const w = x.detail as Record<string, number | string | null>;
+        return (
+        <div key={x.id} role={ok ? "status" : "alert"} className={`rise flex items-start gap-3 rounded-2xl px-4 py-3 text-sm ring-1 ${ok ? "bg-accent-soft ring-accent/30" : "bg-warn/10 ring-warn/30"}`}>
+          <Icon name={gas ? "flame" : ok ? "check" : "bolt"} size={18} className={`mt-0.5 shrink-0 ${ok ? "text-accent" : "text-warn"}`} />
+          <div className="flex-1">
+            <p className={`font-medium ${ok ? "text-accent" : "text-warn"}`}>{gas ? "Gas" : "Electricity"} bill check, {String(x.period).replace("..", " → ")}: {ok ? "+" : ""}{x.points} EcoPoints</p>
+            <p className="mt-0.5 text-text/80">{x.reason}</p>
+            {!gas && w.weather_kwh != null && Number(w.weather_kwh) !== 0 && <p className="mt-1 text-xs text-muted">Weather-adjusted at your Home address: {Number(w.weather_kwh) > 0 ? "+" : ""}{w.weather_kwh} kWh expected ({w.weather_source}); compared with {w.baseline_kind}.</p>}
+            {!gas && (w.weather_kwh == null || Number(w.weather_kwh) === 0) && <p className="mt-1 text-xs text-muted">Compared with {w.baseline_kind}. Set a Home address in Inputs → Travel routes → My places to adjust for weather.</p>}
+          </div>
           <button onClick={() => daily.seen(x.id).then(() => setA(a.filter((y) => y.id !== x.id)))} className="text-xs text-muted underline">Got it</button>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

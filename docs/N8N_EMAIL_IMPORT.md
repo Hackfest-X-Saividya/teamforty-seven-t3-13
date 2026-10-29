@@ -1,5 +1,14 @@
 # Email bill import with n8n
 
+## Recommended: bills never leave Carbon Aura
+Import `docs/n8n/carbon-aura-bill-email-local.json` instead. It has three nodes: Gmail Trigger, then "Attach PDF", then "Send to Carbon Aura" (`/api/ingest/bill-pdf`).
+- Carbon Aura's own reader extracts the fields (no AI) and discards the file. Gemini never sees the bill.
+- It handles electricity, LPG and PNG in one workflow.
+- It only needs the Gmail and Carbon Aura credentials.
+- Campus or organisation admins add `scope` and `facility_id` to the body in "Attach PDF".
+
+The Gemini-based workflows below still work for scanned bills when Tesseract isn't installed.
+
 ## Quick start (your n8n runs in Docker on this Mac)
 
 Checked on 2026-10-29:
