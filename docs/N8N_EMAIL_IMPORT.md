@@ -1,5 +1,28 @@
 # Email bill import with n8n
 
+## Quick start (your n8n runs in Docker on this Mac)
+
+Checked on 2026-10-29:
+- n8n reaches Carbon Aura at `http://host.docker.internal:8000`.
+- A test bill sent from inside the n8n container landed in the review queue.
+
+What's left is about five minutes in the n8n editor (http://localhost:5678):
+
+1. **Start Carbon Aura** (`cd backend && .venv/bin/python -m uvicorn app.main:app --port 8000`) and keep it running.
+2. **Create a token in Carbon Aura:** sign in, go to **Settings → Email bill import → Create token**, and copy it.
+3. **Import the workflow:** in n8n, open **Workflows → Import from file** and choose `docs/n8n/carbon-aura-electricity-bill-email.json`. For gas bills, also import `docs/n8n/carbon-aura-gas-bill-email.json`. These files contain no keys.
+4. **Attach three credentials**, by opening each node:
+   - **Gmail Trigger:** your existing "Gmail account" credential.
+   - **Gemini: read the bill:** Authentication is already set to Header Auth. Create a credential with **Name** `x-goog-api-key` and **Value** set to your **new** Gemini key (rotate the old one, which was in the exported JSON).
+   - **Send to Carbon Aura:** a Header Auth credential with **Name** `Authorization` and **Value** `Bearer <token from step 2>`.
+5. **Test it:** click **Execute workflow** with a bill email in the inbox. The last node should return `"status": "pending_review"`, and Carbon Aura's Home shows "1 imported bill to check".
+6. **Turn it on:** switch the workflow to **Active**, then deactivate the old "CampusLedger – Electricity Bill Email" so bills aren't read twice. Duplicates are refused anyway.
+
+If n8n isn't in Docker, change the URL in "Send to Carbon Aura" (see the URL table below).
+
+---
+
+
 Connects the existing workflow **"CampusLedger – Electricity Bill Email"** (Gmail Trigger → Code in JavaScript → HTTP Request to Gemini) to CampusLedger.
 The workflow stays as it is. You add **two nodes after "HTTP Request"** and move the Gemini key into an n8n credential.
 

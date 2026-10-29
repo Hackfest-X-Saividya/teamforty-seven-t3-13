@@ -8,7 +8,7 @@ Every line still goes through emission(), so formulas, factors and ranges are th
 """
 import calendar
 from datetime import date, timedelta
-from typing import Iterable, Literal, Optional
+from typing import Callable, Iterable, Literal, Optional
 
 from pydantic import BaseModel
 
@@ -20,7 +20,7 @@ from app.engine.uncertainty import combined_abs
 
 View = Literal["daily", "weekly", "monthly"]
 CATEGORIES = [("travel", "Travel"), ("electricity", "Electricity"), ("cooking_gas", "Cooking gas"), ("waste", "Waste")]
-Status = Literal["measured", "entered", "estimated", "pro_rated", "predicted", "from_routes", "no_data"]
+Status = Literal["measured", "entered", "estimated", "pro_rated", "predicted", "from_routes", "from_checkins", "no_data"]
 
 
 class Window(BaseModel):
@@ -103,8 +103,15 @@ def _category(a: Activity) -> str:
     return a.kind   # electricity / waste
 
 
+CHECKIN_CATS = ("electricity", "cooking_gas", "waste")
+
+
 def personal_window(w: Window, records: dict[str, PersonalInputs], book: RouteBook, log: Iterable[LogEntry],
-                    factors: Iterable[Factor], png_scm: Optional[dict[str, float]] = None) -> DashboardWindow:
+                    factors: Iterable[Factor], png_scm: Optional[dict[str, float]] = None,
+                    checkins: Optional[Callable[[date], dict[str, list[EmissionLine]]]] = None) -> DashboardWindow:
+    """`checkins(day)` (optional) returns that day's check-in lines per category. They replace the pro-rated monthly
+    figure, like routes replace monthly trips, except in the monthly view of a month that has its own record, where
+    the bill wins (and the cross-check compares the two)."""
     factors = list(factors)
     use_routes = bool(book.routes)
     lines: dict[str, list[EmissionLine]] = {k: [] for k, _ in CATEGORIES}
@@ -114,12 +121,23 @@ def personal_window(w: Window, records: dict[str, PersonalInputs], book: RouteBo
 
     for period, n, dim in _months(w):
         rec, predicted = _record_for(period, records)
+        use_checks = checkins is not None and not (w.view == "monthly" and period in records)
+        if use_checks:
+            d = max(w.start, date(int(period[:4]), int(period[5:]), 1))
+            last = min(w.end, date(int(period[:4]), int(period[5:]), dim))
+            while d <= last:
+                for cat, ls in checkins(d).items():
+                    lines[cat].extend(ls)
+                    status_flags[cat].add("from_checkins")
+                d += timedelta(days=1)
         if rec is None:
             continue
         mid = date(int(period[:4]), int(period[5:]), 15)
         for a in to_activities(rec.model_copy(update={"period": period}), factors):
             cat = _category(a)
             if cat == "travel" and use_routes and a.kind == "trip":
+                continue
+            if use_checks and cat in CHECKIN_CATS:
                 continue
             frac = n / dim
             base = a.quantity_formula or f"{fmt(a.quantity)} {a.unit}"
@@ -158,12 +176,13 @@ def personal_window(w: Window, records: dict[str, PersonalInputs], book: RouteBo
         kg = sum(l.kg for l in ls)
         spread = combined_abs(l.abs_uncertainty for l in ls)
         fl = status_flags[key]
-        status: Status = ("no_data" if not ls and not fl else "predicted" if "predicted" in fl else
-                          "from_routes" if "from_routes" in fl else "pro_rated" if "pro_rated" in fl else
+        status: Status = ("no_data" if not ls and not fl else "from_checkins" if "from_checkins" in fl else
+                          "predicted" if "predicted" in fl else "from_routes" if "from_routes" in fl else "pro_rated" if "pro_rated" in fl else
                           "estimated" if fl == {"assumed"} else "measured" if fl == {"measured"} else "entered")
         basis = {"predicted": "no record for this period: predicted from your latest month",
                  "pro_rated": "your monthly figure, spread evenly over the days",
                  "from_routes": "your common routes, day by day",
+                 "from_checkins": "your daily check-ins, calibrated to your bills",
                  "measured": "your bills / readings", "entered": "your entries", "estimated": "your estimates",
                  "no_data": "nothing recorded yet"}[status]
         cats.append(CategoryResult(key=key, label=label, kg=kg, low=max(kg - spread, 0), high=kg + spread, status=status,

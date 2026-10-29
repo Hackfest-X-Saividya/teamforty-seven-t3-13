@@ -56,19 +56,21 @@ def dashboard(view: View = "daily", day: Optional[date] = None, who: Principal =
     factors = load_factors()
     with session() as s:
         recs, book, log = _records(s, who.profile_id), _book(s, who.profile_id), _log(s, who.profile_id)
+        from app.api.home import checkin_fn
+        checks = checkin_fn(s, who.profile_id)
     w = window(view, day)
-    cur = personal_window(w, recs, book, log, factors)
+    cur = personal_window(w, recs, book, log, factors, checkins=checks)
     trend, pw = [], w
     for _ in range(6):   # the six windows before this one, oldest first, for small trend lines
         pw = previous(pw)
-        r = personal_window(pw, recs, book, log, factors)
+        r = personal_window(pw, recs, book, log, factors, checkins=checks)
         trend.insert(0, {"label": pw.label, "start": pw.start, "total_kg": r.total_kg,
                          "by_category": {c.key: c.kg for c in r.categories}})
     prev = trend[-1]
     nonzero = [t["total_kg"] for t in trend if t["total_kg"] > 0]
     baseline = sum(nonzero) / len(nonzero) if nonzero else None
     return {
-        "has_data": bool(recs) or bool(book.routes),
+        "has_data": bool(recs) or bool(book.routes) or checks is not None,
         "is_sample": who.is_sample,
         "current": cur.model_dump(mode="json"),
         "previous": prev,
@@ -319,7 +321,13 @@ def _points(s, pid: int, today: date, rules: dict):
     days: dict[str, list[DailyTarget]] = {}
     for r in rows:
         days.setdefault(r.day, []).append(r)
-    return points([DayTargets(day=d, total=len(v), completed=sum(x.completed for x in v)) for d, v in days.items()], today, rules)
+    p = points([DayTargets(day=d, total=len(v), completed=sum(x.completed for x in v)) for d, v in days.items()], today, rules)
+    from app.db import PointAdjustment
+    adj = s.exec(select(PointAdjustment).where(PointAdjustment.profile_id == pid)).all()
+    if adj:
+        p.total = max(0, p.total + sum(a.points for a in adj))
+        p.breakdown = [f"{a.period}: {a.points} (bill check, {a.category})" for a in adj] + p.breakdown
+    return p
 
 
 def _targets_view(s, who: Principal, day: date) -> dict:

@@ -34,6 +34,11 @@ Everything here is seeded as `quality: "unverified"` (or labelled "illustrative"
 | Gas import checks | LPG 1–50 kg per refill; PNG 1–500 SCM per bill | placeholders | Plausibility questions only. |
 | Campus heatmap windows | teaching rooms from 09:00 on weekdays, hostel from 18:00, all-year loads all day | assumed schedule | Replace with meter data. |
 | Default campus goal | 10% below the prediction | default | An administrator sets the real goal. |
+| Burner rates (`home_defaults.json`) | LPG 0.16 kg/h, PNG 0.21 SCM/h | placeholders until calibrated | Replaced by your own rate from two refills. |
+| Waste per person | 0.4 kg/person/day; composting halves it; less/usual/more = ×0.5/1/1.5 | placeholders | Weigh a week's bin to replace. |
+| Home appliance presets | AC 1,500 W (0.7 duty), fan 75 W, fridge 150 W (0.4), lights 60 W, laptop 60 W, geyser 2,000 W, TV 100 W, washer 500 W, iron 1,000 W (0.5), microwave 1,200 W | placeholders | Calibrated by your bill. |
+| Bill cross-check rule | at least half of claimed kWh must show; claims under 3% ignored; calibration needs 7 check-in days | app rules | Not emissions numbers. |
+| Sample home routine and check-ins | 12 days (17–28 Oct 2026) | SAMPLE | Made up for the demo. |
 | Solar | not yet used | | |
 
 ## Resolved (team-approved 2026-10-28)

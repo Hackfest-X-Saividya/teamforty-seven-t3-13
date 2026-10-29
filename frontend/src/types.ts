@@ -134,7 +134,7 @@ export interface Principal { user_id: number; email: string; name: string; profi
 export interface InstitutionOut { id: number; kind: "campus" | "organization"; name: string; email_domains: string[]; is_sample: boolean }
 
 export type View = "daily" | "weekly" | "monthly";
-export type CatStatus = "measured" | "entered" | "estimated" | "pro_rated" | "predicted" | "from_routes" | "no_data";
+export type CatStatus = "measured" | "entered" | "estimated" | "pro_rated" | "predicted" | "from_routes" | "from_checkins" | "no_data";
 export interface Leg { mode: string; factor_id?: string | null; km: number; occupancy?: number }
 export interface Route { id: string; name: string; origin?: string; destination?: string; outbound: Leg[]; return_legs?: Leg[] | null; weekdays: number[]; frequency?: "weekly" | "alternate_weeks"; starts?: string | null; exceptions: string[] }
 export interface RouteBook { routes: Route[]; holidays: string[] }

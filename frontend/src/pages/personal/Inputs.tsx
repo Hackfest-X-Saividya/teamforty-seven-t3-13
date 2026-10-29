@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, useParams } from "react-router-dom";
-import { api, hub, imports, me, tools, type BillKind, type BillReading } from "../../api";
+import { api, daily, hub, imports, me, tools, type BillKind, type BillReading, type HomeSetup } from "../../api";
 import { ImportReview } from "../../components/ImportReview";
 import { ProvenanceBadge, QualityFlag } from "../../components/Badges";
 import { Icon } from "../../components/Icon";
@@ -11,6 +11,7 @@ import type { Factor, InputsResponse, Leg, Provenance, Route, RouteBook } from "
 import { field, label } from "../Login";
 
 const SECTIONS = [
+  { id: "home", label: "Home routine", icon: "home", hint: "One-tap daily check-ins" },
   { id: "electricity", label: "Electricity", icon: "bolt", hint: "Bills and meter readings" },
   { id: "gas", label: "Cooking gas", icon: "flame", hint: "LPG refills, PNG bills" },
   { id: "travel", label: "Travel routes", icon: "route", hint: "Recurring journeys" },
@@ -164,6 +165,63 @@ function GasPdf({ onRead }: { onRead: () => void }) {
       </div>
       <div className="mt-2"><Msg m={msg} /></div>
     </div>
+  );
+}
+
+// ---------- home routine (daily check-ins) ----------
+const APPLIANCE_PRESETS = [
+  { id: "ac", label: "Air conditioner", watts: 1500, duty: 0.7, usual_hours: 4 }, { id: "fans", label: "Ceiling fan", watts: 75, duty: 1, usual_hours: 8 },
+  { id: "fridge", label: "Fridge", watts: 150, duty: 0.4, usual_hours: 24 }, { id: "lights", label: "Lights", watts: 60, duty: 1, usual_hours: 5 },
+  { id: "laptop", label: "Laptop + chargers", watts: 60, duty: 1, usual_hours: 6 }, { id: "geyser", label: "Water heater (geyser)", watts: 2000, duty: 1, usual_hours: 0.5 },
+  { id: "tv", label: "TV", watts: 100, duty: 1, usual_hours: 2 }, { id: "washer", label: "Washing machine", watts: 500, duty: 1, usual_hours: 0.5 },
+  { id: "iron", label: "Iron", watts: 1000, duty: 0.5, usual_hours: 0.25 }, { id: "microwave", label: "Microwave", watts: 1200, duty: 1, usual_hours: 0.2 },
+];
+
+function HomeRoutine() {
+  const [h, setH] = useState<HomeSetup | null>(null);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [has, setHas] = useState(false);
+  const [m, setM] = useState<{ ok?: string; err?: string }>({});
+  useEffect(() => { daily.home().then((x) => { setH(x.home); setHas(x.has_home); setNotes(x.notes); }).catch((e: Error) => setM({ err: e.message })); }, []);
+  if (!h) return <div className="h-72 animate-pulse rounded-3xl bg-panel-2" />;
+  const num = (v: string) => Math.max(0, Number(v) || 0);
+  const save = () => daily.saveHome(h).then(() => { setHas(true); setM({ ok: "Saved. Check in from Home each day with one tap." }); }).catch((e: Error) => setM({ err: e.message }));
+  return (
+    <Panel kicker="Inputs" title="Home routine" aside="Like your routes: tell us a normal day once, then confirm or correct it with one tap on Home. Bills calibrate it, so it gets more accurate every month.">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div><label className={label} htmlFor="h-n">People at home</label><input id="h-n" type="number" min={1} max={30} className={field} value={h.household} onChange={(e) => setH({ ...h, household: Math.max(1, num(e.target.value)) })} /></div>
+        <div><label className={label} htmlFor="h-g">Monthly goal (% less)</label><input id="h-g" type="number" min={0} max={80} className={field} value={Math.round(h.goal_pct * 100)} onChange={(e) => setH({ ...h, goal_pct: Math.min(80, num(e.target.value)) / 100 })} /></div>
+        <div><label className={label} htmlFor="h-f">Cooking fuel</label>
+          <select id="h-f" className={field} value={h.cooking.fuel} onChange={(e) => setH({ ...h, cooking: { ...h.cooking, fuel: e.target.value as "lpg" | "png" } })}>
+            <option value="lpg">LPG cylinder</option><option value="png">Piped gas (PNG)</option></select></div>
+      </div>
+      <h3 className="mt-7 font-medium">Cooking: minutes the stove is on</h3>
+      <div className="mt-3 space-y-2">{h.cooking.meals.map((ml, i) => (
+        <div key={i} className="grid grid-cols-[1fr_7rem_auto] items-center gap-2">
+          <input aria-label="Meal" className={field} value={ml.label} onChange={(e) => { const meals = [...h.cooking.meals]; meals[i] = { ...ml, label: e.target.value, id: ml.id || e.target.value.toLowerCase().replace(/\W+/g, "_") }; setH({ ...h, cooking: { ...h.cooking, meals } }); }} />
+          <input aria-label={`${ml.label} minutes`} type="number" min={0} className={field} value={ml.usual_min} onChange={(e) => { const meals = [...h.cooking.meals]; meals[i] = { ...ml, usual_min: num(e.target.value) }; setH({ ...h, cooking: { ...h.cooking, meals } }); }} />
+          <button aria-label="Remove meal" onClick={() => setH({ ...h, cooking: { ...h.cooking, meals: h.cooking.meals.filter((_, k) => k !== i) } })} className="text-muted hover:text-warn"><Icon name="trash" size={16} /></button>
+        </div>))}
+        <button onClick={() => setH({ ...h, cooking: { ...h.cooking, meals: [...h.cooking.meals, { id: `meal_${Date.now()}`, label: "Snack / tea", usual_min: 10 }] } })} className="text-sm text-accent">+ Add a meal</button>
+      </div>
+      <p className="mt-1 text-xs text-muted">{notes.burner}</p>
+      <h3 className="mt-7 font-medium">Appliances: hours on a normal day</h3>
+      <div className="mt-3 space-y-2">{h.appliances.map((a, i) => (
+        <div key={a.id} className="grid grid-cols-[1fr_5.5rem_5rem_auto] items-center gap-2 text-sm">
+          <span>{a.label}</span>
+          <label className="flex items-center gap-1"><input aria-label={`${a.label} watts`} type="number" min={0} className={field} value={a.watts} onChange={(e) => { const ap = [...h.appliances]; ap[i] = { ...a, watts: num(e.target.value) }; setH({ ...h, appliances: ap }); }} /><span className="text-xs text-muted">W</span></label>
+          <label className="flex items-center gap-1"><input aria-label={`${a.label} hours`} type="number" min={0} max={24} step={0.5} className={field} value={a.usual_hours} onChange={(e) => { const ap = [...h.appliances]; ap[i] = { ...a, usual_hours: Math.min(24, num(e.target.value)) }; setH({ ...h, appliances: ap }); }} /><span className="text-xs text-muted">h</span></label>
+          <button aria-label="Remove appliance" onClick={() => setH({ ...h, appliances: h.appliances.filter((_, k) => k !== i) })} className="text-muted hover:text-warn"><Icon name="trash" size={16} /></button>
+        </div>))}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-1.5">{APPLIANCE_PRESETS.filter((x) => !h.appliances.some((a) => a.id === x.id)).map((x) => (
+        <button key={x.id} onClick={() => setH({ ...h, appliances: [...h.appliances, x] })} className="rounded-full bg-panel-2 px-3 py-1 text-xs hover:bg-accent-soft">+ {x.label}</button>))}</div>
+      <p className="mt-2 text-xs text-muted">Watts are typical placeholders: the label on the appliance (or a plug meter) is better. Your electricity bill calibrates the total.</p>
+      <h3 className="mt-7 font-medium">Waste</h3>
+      <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={h.waste.composting} onChange={(e) => setH({ ...h, waste: { composting: e.target.checked } })} /> We compost kitchen scraps</label>
+      <p className="mt-1 text-xs text-muted">{notes.waste} Each day you can tap less / usual / more.</p>
+      <div className="mt-6 flex items-center gap-3"><button className={btnPrimary} onClick={save}>{has ? "Save routine" : "Start daily check-ins"}</button><Msg m={m} /></div>
+    </Panel>
   );
 }
 
@@ -520,6 +578,7 @@ export default function Inputs() {
         <div>
           {err && <p role="alert" className="text-warn">Could not load your inputs: {err}</p>}
           {!data && !err && <div className="h-72 animate-pulse rounded-3xl bg-panel-2" />}
+          {section === "home" && <HomeRoutine />}
           {data && section === "electricity" && <Electricity data={data} reload={reload} />}
           {data && section === "gas" && <Gas data={data} reload={reload} />}
           {section === "travel" && <Travel />}

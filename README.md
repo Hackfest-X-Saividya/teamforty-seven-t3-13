@@ -9,6 +9,7 @@ A carbon footprint tracker for Indian students and campuses (Hack Fest 2026, PS-
 - **Organization mode**: facilities across cities with scope 1/2/limited-3 totals, year-on-year, target progress, facility comparison, and shuttle routes for planning. Indicative; not a complete GHG Protocol inventory; not BRSR-ready.
 - **Campus mode**: a dashboard with building comparisons, predicted vs billed electricity and anomaly flags; rooms with fans, lights, ACs and lab gear plus schedules → predicted kWh and CO2e per room; bus routes (per bus, per ride, per passenger-km, from fuel) and aggregated commuting with scenarios; a simulator; a target planner; a printable report and CSV.
 
+- **Daily check-ins**: cooking, appliances and waste predicted from your routine, confirmed in one tap, calibrated by your bills; a monthly goal split into days; a bill cross-check that takes back EcoPoints when ticks don't add up.
 - **Four ways to add bills** for electricity and cooking gas: Gmail auto-sync (n8n), bill PDF, official portal (demo, simulated) and manual. Everything imported waits for your confirmation.
 - **What if…?**: today's journey in every mode, month sliders, best actions and trip comparison; any of them becomes today's target in one tap; an AI coach (optional) phrases the engine's projection.
 - **Labs** for every lab type, with the hidden AC load from equipment heat; campus and organisation dashboards with a carbon budget, a live heatmap and all three scopes.
@@ -46,6 +47,8 @@ Tests: `cd backend && .venv/bin/python -m pytest -q` and `cd frontend && npm run
 Unverified items are included in totals but flagged, and personal totals can be shown without them. See `/methodology` in the app and [docs/UNVERIFIED.md](docs/UNVERIFIED.md).
 
 ## Docs
+- [docs/DATABASE.md](docs/DATABASE.md): where the data lives and how to open it
+- [docs/N8N_EMAIL_IMPORT.md](docs/N8N_EMAIL_IMPORT.md): Gmail auto-sync setup (ready-to-import workflows in docs/n8n/)
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the pieces fit, in plain words
 - [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md): the 2-minute demo and the backup recording plan

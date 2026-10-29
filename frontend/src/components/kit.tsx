@@ -28,6 +28,7 @@ const STATUS: Record<CatStatus, { text: string; tone: string; hint: string }> = 
   pro_rated: { text: "Pro-rated", tone: "bg-panel-2 text-muted", hint: "Your monthly figure spread evenly over the days" },
   predicted: { text: "Predicted", tone: "bg-warn/10 text-warn", hint: "No record for this period yet: predicted from your latest month" },
   from_routes: { text: "From routes", tone: "bg-accent-soft text-accent", hint: "Your common routes, day by day" },
+  from_checkins: { text: "Check-ins", tone: "bg-accent-soft text-accent", hint: "Your daily check-ins, calibrated to your bills" },
   no_data: { text: "No data", tone: "bg-panel-2 text-muted", hint: "Nothing recorded yet" },
 };
 
@@ -73,9 +74,9 @@ export function Sparkline({ values, label, w = 120, h = 34 }: { values: number[]
   const last = pts[pts.length - 1];
   return (
     <svg width={w} height={h} role="img" aria-label={label} className="overflow-visible">
-      <path d={`${d} L${last[0]},${h} L4,${h} Z`} fill="var(--color-accent)" opacity={0.08} />
-      <path d={d} fill="none" stroke="var(--color-accent)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={last[0]} cy={last[1]} r={3.5} fill="var(--color-panel)" stroke="var(--color-accent)" strokeWidth={2} />
+      <path d={`${d} L${last[0]},${h} L4,${h} Z`} fill="var(--color-accent)" opacity={0.08} className="fill-in" />
+      <path key={d} d={d} pathLength={1} fill="none" stroke="var(--color-accent)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="draw" />
+      <circle cx={last[0]} cy={last[1]} r={3.5} fill="var(--color-panel)" stroke="var(--color-accent)" strokeWidth={2} className="fill-in" />
     </svg>
   );
 }

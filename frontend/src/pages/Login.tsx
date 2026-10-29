@@ -81,8 +81,11 @@ export default function Login() {
     e.preventDefault();
     setErr(null);
     if (mode !== "personal" && !chosen) { setErr("Choose your institution, or request registration if it is not listed."); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) { setErr("Enter a valid email address."); return; }
+    if (password.length < 8) { setErr("Password must be at least 8 characters."); return; }
+    if (isNew && mode !== "personal" && !code.trim()) { setErr("Enter the access code from your administrator."); return; }
     setBusy(true);
-    const body = { mode, email, password, name, institution_id: chosen?.id ?? null, access_code: code };
+    const body = { mode, email: email.trim(), password, name: name.trim(), institution_id: chosen?.id ?? null, access_code: code.trim() };
     (isNew ? auth.register(body) : auth.login(body))
       .then((p) => { setUser(p); nav(mode === "personal" ? "/" : mode === "campus" ? "/campus" : "/org", { replace: true }); })
       .catch((x: Error) => setErr(x.message))
@@ -114,7 +117,7 @@ export default function Login() {
           <h2 className="font-serif text-3xl">{isNew ? "Create your account" : "Welcome back"}</h2>
           <p className="mt-1.5 text-sm text-muted">{MODE_TEXT[mode].who}</p>
 
-          <form onSubmit={submit} className="mt-7 space-y-4" noValidate={false}>
+          <form onSubmit={submit} className="mt-7 space-y-4" noValidate>
             <div>
               <label className={label} htmlFor="mode">Sign in to</label>
               <select id="mode" className={field} value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
@@ -150,7 +153,7 @@ export default function Login() {
                 {!domainOk && chosen && <p id="email-hint" className="mt-1.5 text-xs text-warn">{chosen.name} only accepts {chosen.email_domains.map((d) => "@" + d).join(" or ")} addresses.</p>}
               </div>
               <div>
-                <label className={label} htmlFor="pw">Password</label>
+                <label className={label} htmlFor="pw">Password{isNew && <span className="ml-1 normal-case tracking-normal text-muted">(8+ characters)</span>}</label>
                 <input id="pw" type="password" required minLength={8} className={field} value={password} onChange={(e) => setPassword(e.target.value)}
                   autoComplete={isNew ? "new-password" : "current-password"} />
               </div>
@@ -167,7 +170,7 @@ export default function Login() {
               </button>
               <p className="text-center text-sm text-muted">
                 {isNew ? "Already have an account?" : "New to Carbon Aura?"}{" "}
-                <button type="button" onClick={() => { setIsNew(!isNew); setErr(null); }} className="font-medium text-accent underline-offset-4 hover:underline">
+                <button type="button" onClick={() => { setIsNew(!isNew); setErr(null); setPassword(""); }} className="font-medium text-accent underline-offset-4 hover:underline">
                   {isNew ? "Sign in" : "Create an account"}
                 </button>
               </p>

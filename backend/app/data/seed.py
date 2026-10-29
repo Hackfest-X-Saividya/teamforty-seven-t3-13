@@ -8,7 +8,7 @@ from app.data.loader import sample_campus, sample_org
 import os
 
 from app.auth import hash_secret
-from app.db import (ActionMarker, CampusDoc, DailyTarget, ImportedBill, Institution, JourneyLog, Membership, MonthlyRecord, OrgDoc,
+from app.db import (ActionMarker, CampusDoc, CheckIn, DailyTarget, HomeProfile, ImportedBill, Institution, PointAdjustment, JourneyLog, Membership, MonthlyRecord, OrgDoc,
                     PngReading, Profile, RouteDoc, TransportDoc, User, session)
 from app.engine.personal import PersonalInputs
 
@@ -39,6 +39,8 @@ def seed_personal(reset: bool = False) -> int:
         existing = s.exec(select(Profile).where(Profile.is_sample == True)).first()  # noqa: E712
         if existing and not reset:
             # Databases created before routes existed: add the sample routes once.
+            if s.exec(select(HomeProfile).where(HomeProfile.profile_id == existing.id)).first() is None:
+                seed_home(s, existing.id)   # additive: older databases get the sample routine, nothing is removed
             if s.exec(select(RouteDoc).where(RouteDoc.profile_id == existing.id)).first() is None:
                 seed_routes(s, existing.id)
             return existing.id
@@ -61,7 +63,7 @@ def seed_personal(reset: bool = False) -> int:
 
 
 def clear_profile(s, profile_id: int) -> None:
-    for model in (MonthlyRecord, ActionMarker, RouteDoc, JourneyLog, DailyTarget, PngReading, ImportedBill):
+    for model in (MonthlyRecord, ActionMarker, RouteDoc, JourneyLog, DailyTarget, PngReading, ImportedBill, HomeProfile, CheckIn, PointAdjustment):
         for r in s.exec(select(model).where(model.profile_id == profile_id)):
             s.delete(r)
     s.commit()
@@ -72,6 +74,26 @@ SAMPLE_TRANSPORT = Path(__file__).with_name("sample_transport.json")
 HABITS = Path(__file__).with_name("habits.json")
 
 
+def seed_home(s, profile_id: int, commit: bool = True) -> None:
+    """SAMPLE home routine and twelve days of check-ins for the demo student."""
+    raw = json.loads(SAMPLE_ROUTES.read_text(encoding="utf-8"))
+    if raw.get("home"):
+        from datetime import date as _d, timedelta as _td
+        s.add(HomeProfile(profile_id=profile_id, home_json=json.dumps(raw["home"])))
+        c = raw["checkins"]
+        day, i = _d.fromisoformat(c["from"]), 0
+        while day <= _d.fromisoformat(c["to"]):
+            for a in raw["home"]["appliances"]:
+                v = c["ac_hours"][i] if a["id"] == "ac" else a["usual_hours"]
+                s.add(CheckIn(profile_id=profile_id, day=day.isoformat(), kind="appliance", item_id=a["id"], value=v, is_sample=True))
+            s.add(CheckIn(profile_id=profile_id, day=day.isoformat(), kind="cooking", item_id="breakfast", value=10, is_sample=True))
+            s.add(CheckIn(profile_id=profile_id, day=day.isoformat(), kind="cooking", item_id="dinner", value=c["dinner_min"][i], is_sample=True))
+            s.add(CheckIn(profile_id=profile_id, day=day.isoformat(), kind="waste", item_id="level", value=1.0, is_sample=True))
+            day, i = day + _td(days=1), i + 1
+    if commit:
+        s.commit()
+
+
 def seed_routes(s, profile_id: int) -> None:
     """SAMPLE routes, journey log and a few days of daily targets for the demo student."""
     raw = json.loads(SAMPLE_ROUTES.read_text(encoding="utf-8"))
@@ -80,6 +102,7 @@ def seed_routes(s, profile_id: int) -> None:
     for j in raw["journeys"]:
         s.add(JourneyLog(profile_id=profile_id, day=j["day"], route_id=j["route_id"], status=j["status"],
                          legs_json=json.dumps(j.get("legs") or []), is_sample=True))
+    seed_home(s, profile_id, commit=False)
     habits = [h for h in json.loads(HABITS.read_text(encoding="utf-8"))["habits"] if h["kind"] == "action"]
     for d in raw["targets"]:
         for i in range(d["of"]):

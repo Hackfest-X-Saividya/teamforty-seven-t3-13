@@ -206,3 +206,36 @@ class ImportedBill(SQLModel, table=True):
     status: str = "pending"           # pending / confirmed / rejected
     received_at: float
     decided_at: Optional[float] = None
+
+
+# --- Daily check-ins, monthly goal and bill cross-checks ---
+
+class HomeProfile(SQLModel, table=True):
+    """The household routine behind daily check-ins (engine/checkins.py Home) as one JSON document."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    profile_id: int = Field(foreign_key="profile.id", index=True, unique=True)
+    home_json: str
+
+
+class CheckIn(SQLModel, table=True):
+    """One confirmed value for one day: cooking minutes for a meal, hours for an appliance, or the waste level."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    profile_id: int = Field(foreign_key="profile.id", index=True)
+    day: str
+    kind: str                       # cooking / appliance / waste
+    item_id: str
+    value: float
+    is_sample: bool = False
+
+
+class PointAdjustment(SQLModel, table=True):
+    """A cut (or restore) of EcoPoints after a bill showed the ticked targets did not add up."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    profile_id: int = Field(foreign_key="profile.id", index=True)
+    period: str                     # YYYY-MM
+    category: str
+    points: int                     # negative = cut
+    reason: str
+    detail_json: str = "{}"
+    seen: bool = False
+    created_at: float

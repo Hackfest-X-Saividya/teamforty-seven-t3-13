@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { me } from "../api";
+import { daily, me } from "../api";
 import { kg } from "../format";
 import type { Targets } from "../types";
 import { CountUp, btnPrimary, isoDay } from "./kit";
@@ -15,12 +15,16 @@ export function DailyTargets({ day, onPoints }: { day: string; onPoints?: (t: Ta
   const [editing, setEditing] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [pop, setPop] = useState<{ id: number; n: number } | null>(null);
+  const [ai, setAi] = useState<{ order: string[]; notes: Record<string, string> } | null>(null);
   const isToday = day <= isoDay(new Date());
 
   useEffect(() => {
     setT(null); setErr(null);
+    setAi(null);
     me.targets(day).then((x) => { setT(x); onPoints?.(x); setPicked(x.selected.map((s) => s.target_key)); setEditing(x.selected.length === 0); })
       .catch((e: Error) => setErr(e.message));
+    // Personal order and a few words, learned from what you pick, finish and what your bills confirmed (quietly, if AI is on).
+    daily.aiOrder(day).then((r) => { if (r.source !== "engine") setAi(r); }).catch(() => undefined);
   }, [day]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (err) return <p role="alert" className="text-sm text-warn">Could not load targets: {err}</p>;
@@ -47,7 +51,7 @@ export function DailyTargets({ day, onPoints }: { day: string; onPoints?: (t: Ta
       <div>
         <p className="text-sm text-muted">Pick {min}–{max} for today. Ranked by the engine's estimate for your routes and bills.</p>
         <ul className="mt-3 space-y-2">
-          {t.suggestions.map((s) => {
+          {(ai ? [...t.suggestions].sort((a, b) => ai.order.indexOf(a.target_key) - ai.order.indexOf(b.target_key)) : t.suggestions).map((s) => {
             const on = picked.includes(s.target_key);
             return (
               <li key={s.target_key}>
@@ -59,6 +63,7 @@ export function DailyTargets({ day, onPoints }: { day: string; onPoints?: (t: Ta
                   </span>
                   <span className="flex-1">
                     <span className="block text-[14px] leading-snug">{s.label}</span>
+                    {ai?.notes[s.target_key] && <span className="mt-0.5 block text-xs text-accent"><span aria-hidden>✦ </span>{ai.notes[s.target_key]}</span>}
                     <span className="mt-0.5 block text-xs text-muted" title={s.basis}>
                       ~{kg(s.est_kg)} CO₂e est. · {s.quality}{s.done_last_7 ? ` · done ${s.done_last_7}× this week` : ""}
                     </span>

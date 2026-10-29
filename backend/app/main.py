@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 
 from app.ai import api as ai_api
 from app import auth
-from app.api import campus, dashboards, demo, factors, ingest, me, org, personal, report, stage2, tools, transport
+from app.api import campus, dashboards, demo, factors, home, ingest, me, org, personal, report, stage2, tools, transport
 from app.data.seed import seed_all
 from app.db import init_db
 
@@ -42,6 +42,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Carbon Aura", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(factors.router)
+app.include_router(home.router)   # before me: /api/me/targets/ai must not be shadowed
 app.include_router(me.router)
 app.include_router(tools.router)    # PDF bill reader + route distance (from carbon-app v1.10)
 app.include_router(ingest.router)   # email bill import (n8n), review before it counts

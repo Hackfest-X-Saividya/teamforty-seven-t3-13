@@ -7,7 +7,7 @@ Carbon footprint tracker (Hack Fest 2026, PS-01). Read PROJECT_BRIEF.md in full 
 - Branch `redesign` (login overrides "no student login", DECISIONS 57–68): app/auth.py guards every campus/org endpoint;
   api/me.py; engine routes/dashboard/rewards/transport.py; Shell.tsx, pages/personal, pages/campus. Demo logins:
   docs/DEMO_ACCOUNTS.md. Tests run signed in (conftest override); mark `real_auth` to test access rules.
-- Factors: 63 (grid official; LPG derived; metro, waste, PNG unverified). v1.10 ports: integrations/ (PDF bill, route km).
+- Factors: 63 (grid official; LPG derived; metro, waste, PNG unverified). Check-ins + bill cross-check: api/home.py. DB: docs/DATABASE.md.
 
 ## Rules (brief section 3, short form)
 1. Never invent numbers. Factors, wattages, tariffs, costs, bands come from the brief, an opened + cited source, or are `quality: "unverified"` and listed in docs/UNVERIFIED.md.

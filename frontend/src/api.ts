@@ -1,16 +1,44 @@
 import type { Dashboard, InputsResponse, InstitutionOut, Journey, Mode, Principal, RouteBook, Targets, TransportView, View, WhatIfBase, WhatIfResult } from "./types";
 import type { PlanResponse, ReconcileResponse, Appliance, Campus, CampusChange, CampusComparison, CampusPrediction, Factor, Footprint, HistoryResponse, PersonalInputs, Prices, RankResponse, SampleProfile, TripModeResult } from "./types";
 
+const FIELD: Record<string, string> = { email: "Email", password: "Password", name: "Name", access_code: "Access code", institution_id: "Institution",
+  kwh: "Units (kWh)", quantity: "Quantity", period: "Month", day: "Date", kg: "Weight", scm: "Gas used" };
+
+/** Turn any API error into one plain sentence (FastAPI validation lists, gateway errors, a server that is down). */
+export function errorText(status: number, body: unknown): string {
+  const d = (body as { detail?: unknown })?.detail;
+  if (typeof d === "string") return d;
+  if (Array.isArray(d)) {
+    return d.map((e) => {
+      if (typeof e === "string") return e;
+      const x = e as { loc?: (string | number)[]; msg?: string; type?: string; ctx?: { min_length?: number; pattern?: string } };
+      const f = FIELD[String(x.loc?.[x.loc.length - 1] ?? "")] ?? "A field";
+      if (x.type === "string_too_short") return `${f} must be at least ${x.ctx?.min_length} characters.`;
+      if (x.type === "string_pattern_mismatch") return f === "Email" ? "Enter a valid email address." : `${f} is not in the right format.`;
+      if (x.type === "missing") return `${f} is required.`;
+      return `${f}: ${String(x.msg ?? "invalid").replace(/^Value error, /, "")}`;
+    }).join(" ");
+  }
+  if (status === 502 || status === 503 || status === 504) return "Can't reach the Carbon Aura server right now (it may be restarting). Try again in a few seconds.";
+  if (status === 429) return "Too many attempts. Wait a few minutes and try again.";
+  if (status >= 500) return "Something went wrong on the server. Try again.";
+  return `Request failed (HTTP ${status}).`;
+}
+
 async function json<T>(r: Response): Promise<T> {
   if (!r.ok) {
     const body = await r.json().catch(() => ({}));
-    throw new Error(body.detail ? String(body.detail) : `HTTP ${r.status}`);
+    throw new Error(errorText(r.status, body));
   }
   return r.json() as Promise<T>;
 }
 
+const offline = (e: unknown): never => {
+  if ((e as Error)?.name === "AbortError") throw e;
+  throw new Error("Can't reach the Carbon Aura server. Check that it is running, then try again.");
+};
 const post = (url: string, body: unknown, signal?: AbortSignal) =>
-  fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+  fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal }).catch(offline);
 
 export const api = {
   factors: () => fetch("/api/factors").then((r) => json<{ count: number; factors: Factor[] }>(r)),
@@ -138,4 +166,25 @@ export const hub = {
   setGoal: (goal_kg: number | null) => j<{ goal_kg: number | null }>(put("/api/campus/goal", { goal_kg })),
   labs: () => j<{ lab_types: LabType[]; ac_cop: { value: number; note: string }; note: string; campus_labs: { id: string; name: string }[] }>(fetch("/api/campus/labs")),
   labsCompare: (baseline: unknown, scenario: unknown, signal?: AbortSignal) => j<{ baseline: LabResult; scenario: LabResult; saved_kg: number; saved_pct: number }>(post("/api/campus/labs/compare", { baseline, scenario }, signal)),
+};
+
+// ---- Daily check-ins, monthly goal, bill cross-check alerts, AI target order ----
+export interface HomeSetup { household: number; goal_pct: number; cooking: { fuel: "lpg" | "png"; meals: { id: string; label: string; usual_min: number }[] };
+  appliances: { id: string; label: string; watts: number; duty: number; usual_hours: number }[]; waste: { composting: boolean } }
+export interface CheckItem { kind: string; item_id: string; label: string; usual: number; value: number; confirmed: boolean; unit: string }
+export interface CheckDay { has_home: boolean; day: string; categories?: Record<string, { kg: number; items: CheckItem[]; lines: import("./types").EmissionLine[] }>;
+  rates?: { lpg_kg_per_hour: number; lpg_source: string; calibration: Record<string, number>; calibration_note: Record<string, string> } }
+export interface Goal { has_goal: boolean; goal_pct?: number; baseline_period?: string; baseline_kg?: number; month_target_kg?: number; cut_month_kg?: number;
+  cut_week_kg?: number; cut_day_kg?: number; claimed_month_kg?: number; days_in_month?: number; day_of_month?: number; on_track?: boolean; note: string }
+export interface AlertItem { id: number; period: string; category: string; points: number; reason: string; seen: boolean; detail: Record<string, number | string> }
+export const daily = {
+  home: () => j<{ has_home: boolean; home: HomeSetup; chips: { meal_minutes: number[]; appliance_hours: number[]; waste_levels: Record<string, number> }; notes: Record<string, string> }>(fetch("/api/me/home")),
+  saveHome: (h: HomeSetup) => j<{ saved: boolean }>(put("/api/me/home", h)),
+  day: (day: string) => j<CheckDay>(fetch(`/api/me/checkins?day=${day}`)),
+  check: (b: { day: string; kind: string; item_id: string; value: number | null }) => j<CheckDay>(post("/api/me/checkins", b)),
+  asUsual: (day: string) => j<CheckDay>(post(`/api/me/checkins/confirm-all?day=${day}`, {})),
+  goal: (day?: string) => j<Goal>(fetch(`/api/me/goal${day ? `?day=${day}` : ""}`)),
+  alerts: () => j<{ alerts: AlertItem[] }>(fetch("/api/me/alerts")),
+  seen: (id: number) => j<{ seen: number }>(post(`/api/me/alerts/${id}/seen`, {})),
+  aiOrder: (day: string) => j<{ order: string[]; notes: Record<string, string>; source: string }>(fetch(`/api/me/targets/ai?day=${day}`)),
 };

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, me } from "../../api";
+import { api, daily, me, type CheckDay } from "../../api";
+import { BillAlerts, CheckInChips, GoalStrip, NoRoutine } from "../../components/CheckIns";
 import { useAuth } from "../../auth";
 import { DailyTargets } from "../../components/DailyTargets";
 import { ImportReview } from "../../components/ImportReview";
@@ -119,7 +120,7 @@ function CategoryTile({ c, trend, onOpen, children }: { c: CategoryResult; trend
         <StatusPill s={c.status} />
       </div>
       <div className="mt-4 flex items-end justify-between gap-3">
-        <p className="font-serif text-[34px] leading-none tabular-nums">{kg(c.kg).replace(" kg", "")}<span className="ml-1 font-sans text-sm text-muted">{kg(c.kg).endsWith("t") ? "" : "kg"}</span></p>
+        <p className="font-serif text-[34px] leading-none tabular-nums"><CountUp value={c.kg} format={(x) => kg(x).replace(" kg", "")} /><span className="ml-1 font-sans text-sm text-muted">{kg(c.kg).endsWith("t") ? "" : "kg"}</span></p>
         <Sparkline values={trend} label={`${c.label} over the last periods`} />
       </div>
       <p className="mt-2 text-xs text-muted">{c.basis}</p>
@@ -140,6 +141,11 @@ export default function Home() {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [loadingSample, setLoadingSample] = useState(false);
   const [factors, setFactors] = useState<Factor[]>([]);
+  const [checks, setChecks] = useState<CheckDay | null>(null);
+  const [chips, setChips] = useState<Awaited<ReturnType<typeof daily.home>>["chips"] | null>(null);
+  useEffect(() => { daily.home().then((h) => setChips(h.chips)).catch(() => undefined); }, []);
+  useEffect(() => { if (view === "daily") daily.day(day).then(setChecks).catch(() => setChecks(null)); }, [view, day]);
+  const onCheck = (d: CheckDay) => { setChecks(d); load(); };
   useEffect(() => { api.factors().then((x) => setFactors(x.factors)).catch(() => undefined); }, []);
 
   const load = useCallback(() => { me.dashboard(view, day).then(setD).catch((e: Error) => setErr(e.message)); }, [view, day]);
@@ -199,6 +205,7 @@ export default function Home() {
 
       <ImportReview onSaved={load} />
 
+      <BillAlerts />
       <div className="mt-6 grid gap-5 lg:grid-cols-[1.55fr_1fr]">
         <Hero d={cur} dash={d} factors={factors} />
         <section className="surface flex flex-col items-center justify-between rounded-[28px] p-5" aria-labelledby="garden-title">
@@ -228,10 +235,17 @@ export default function Home() {
           </div>
           <p className="max-w-sm text-xs text-muted">Picked from your own routes and bills. Savings are engine estimates, not measurements.</p>
         </div>
+        <GoalStrip day={day} />
         <DailyTargets day={day} onPoints={setTargets} />
       </section>
 
-      <h2 className="mt-10 font-serif text-2xl">Where it comes from</h2>
+      <div className="mt-10 flex flex-wrap items-end justify-between gap-3">
+        <h2 className="font-serif text-2xl">Where it comes from</h2>
+        {view === "daily" && checks?.has_home && day <= today && (
+          <button onClick={() => daily.asUsual(day).then(onCheck)} className="inline-flex items-center gap-1.5 rounded-full bg-cta px-4 py-2 text-sm font-medium text-cta-ink shadow-[var(--shadow-soft)] transition hover:brightness-110">
+            <Icon name="check" size={15} /> Today was as usual</button>
+        )}
+      </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {cur.categories.map((c) => (
           <CategoryTile key={c.key} c={c} trend={trendOf(c.key)}
@@ -240,6 +254,12 @@ export default function Home() {
               <div className="mt-4 rounded-2xl bg-panel-2/60 p-3">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Common routes · {dayLabel(day)}</p>
                 <RoutesToday day={day} journeys={cur.journeys} onChange={load} />
+              </div>
+            )}
+            {c.key !== "travel" && view === "daily" && checks && chips && (
+              <div className="mt-4 rounded-2xl bg-panel-2/60 p-3">
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Check in · {dayLabel(day)}</p>
+                {checks.has_home ? <CheckInChips cat={c.key as "electricity" | "cooking_gas" | "waste"} data={checks} day={day} chips={chips} onChange={onCheck} /> : <NoRoutine />}
               </div>
             )}
             {c.key === "travel" && view !== "daily" && cur.journeys.length > 0 && (
