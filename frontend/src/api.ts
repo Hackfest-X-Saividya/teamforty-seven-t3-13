@@ -135,8 +135,9 @@ export interface BillReading { source: "text" | "ocr"; status: "checked" | "revi
   fields: { kwh: number; amount_inr: number | null; tariff: string | null; period_start: string | null; period_end: string | null; period_days: number | null } }
 export const tools = {
   billPdf: (file: File) => { const fd = new FormData(); fd.append("file", file); return j<{ status: string; id: number; reading: BillReading; message?: string }>(fetch("/api/me/bill/pdf", { method: "POST", body: fd })); },
-  routeDistance: (origin: string, destination: string) =>
-    j<{ provider: string; distance_km: number; basis: string; matched_origin: string | null; matched_destination: string | null }>(post("/api/me/route-distance", { origin, destination })),
+  routeDistance: (origin: string, destination: string, coords: { origin_lat?: number; origin_lon?: number; destination_lat?: number; destination_lon?: number } = {}) =>
+    j<{ provider: string; distance_km: number; basis: string; matched_origin: string | null; matched_destination: string | null }>(post("/api/me/route-distance", { origin, destination, ...coords })),
+  placeSearch: (q: string) => j<{ results: { address: string; lat: number; lon: number }[] }>(fetch(`/api/me/places/search?q=${encodeURIComponent(q)}`)),
 };
 
 // ---- Gas imports, demo portal, what-if → targets, coach, labs, dashboards ----

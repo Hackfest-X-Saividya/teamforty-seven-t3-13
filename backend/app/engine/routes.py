@@ -43,9 +43,18 @@ class Route(BaseModel):
     exceptions: list[date] = []                # cancelled classes etc. for this route only
 
 
+class Place(BaseModel):
+    """A saved place (Home, College, Hostel…) with the address the user picked, so routes don't guess from a word."""
+    label: str = Field(min_length=1, max_length=40)
+    address: str = Field(default="", max_length=300)
+    lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    lon: Optional[float] = Field(default=None, ge=-180, le=180)
+
+
 class RouteBook(BaseModel):
     routes: list[Route] = []
     holidays: list[date] = []                  # no route runs on these days
+    places: list[Place] = []                   # the user's own addresses for Home, College, Hostel…
 
 
 class LogEntry(BaseModel):

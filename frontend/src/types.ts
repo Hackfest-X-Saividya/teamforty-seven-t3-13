@@ -137,7 +137,8 @@ export type View = "daily" | "weekly" | "monthly";
 export type CatStatus = "measured" | "entered" | "estimated" | "pro_rated" | "predicted" | "from_routes" | "from_checkins" | "no_data";
 export interface Leg { mode: string; factor_id?: string | null; km: number; occupancy?: number }
 export interface Route { id: string; name: string; origin?: string; destination?: string; outbound: Leg[]; return_legs?: Leg[] | null; weekdays: number[]; frequency?: "weekly" | "alternate_weeks"; starts?: string | null; exceptions: string[] }
-export interface RouteBook { routes: Route[]; holidays: string[] }
+export interface Place { label: string; address: string; lat?: number | null; lon?: number | null }
+export interface RouteBook { routes: Route[]; holidays: string[]; places?: Place[] }
 export type JourneyStatus = "expected" | "confirmed" | "corrected" | "not_taken" | "exception";
 export interface Journey { route_id: string; name: string; day: string; status: JourneyStatus; kg: number; legs: { direction: "outbound" | "return"; leg: Leg; kg: number; line: EmissionLine | null }[] }
 export interface CategoryResult { key: "travel" | "electricity" | "cooking_gas" | "waste"; label: string; kg: number; low: number; high: number; status: CatStatus; basis: string; lines: EmissionLine[]; notes: string[] }

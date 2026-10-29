@@ -7,7 +7,7 @@ import { Icon } from "../../components/Icon";
 import { MODE_DEFAULT, legsText } from "../../components/RoutesToday";
 import { Kicker, PageTitle, btnGhost, btnPrimary, isoDay } from "../../components/kit";
 import { kg, monthLabel } from "../../format";
-import type { Factor, InputsResponse, Leg, Provenance, Route, RouteBook } from "../../types";
+import type { Factor, InputsResponse, Leg, Place, Provenance, Route, RouteBook } from "../../types";
 import { field, label } from "../Login";
 
 const SECTIONS = [
@@ -399,13 +399,20 @@ function LegRow({ leg, factors, onChange, onRemove }: { leg: Leg; factors: Facto
   );
 }
 
-function RouteDistance({ from, to, onUse }: { from: string; to: string; onUse: (km: number) => void }) {
+const findPlace = (places: Place[], text: string) => places.find((p) => p.label.trim().toLowerCase() === text.trim().toLowerCase() && p.address);
+
+function RouteDistance({ from, to, places, onUse }: { from: string; to: string; places: Place[]; onUse: (km: number) => void }) {
   const [r, setR] = useState<{ km: number; note: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const a = findPlace(places, from), b = findPlace(places, to);
+  const unset = [from, to].filter((v) => places.some((p) => p.label.trim().toLowerCase() === v.trim().toLowerCase() && !p.address));
   const find = () => {
     setBusy(true); setErr(null); setR(null);
-    tools.routeDistance(from, to).then((x) => setR({ km: x.distance_km, note: [x.matched_origin, x.matched_destination].filter(Boolean).join(" → ") }))
+    tools.routeDistance(a?.address ?? from, b?.address ?? to, {
+      ...(a?.lat != null && a?.lon != null ? { origin_lat: a.lat, origin_lon: a.lon } : {}),
+      ...(b?.lat != null && b?.lon != null ? { destination_lat: b.lat, destination_lon: b.lon } : {}),
+    }).then((x) => setR({ km: x.distance_km, note: [x.matched_origin, x.matched_destination].filter(Boolean).join(" → ") }))
       .catch((e: Error) => setErr(e.message)).finally(() => setBusy(false));
   };
   return (
@@ -416,12 +423,13 @@ function RouteDistance({ from, to, onUse }: { from: string; to: string; onUse: (
           <button type="button" className="text-accent underline" onClick={() => onUse(r.km)}>Use for the main leg</button>
           {r.note && <span className="w-full text-xs text-muted">Matched: {r.note}</span>}</span>
         : err ? <span className="text-warn">{err}</span>
-          : <span className="text-xs text-muted">Uses OpenStreetMap with the two places you typed (driving distance; you still pick the mode).</span>}
+          : unset.length ? <span className="text-xs text-warn">Set the address for {unset.join(" and ")} under "My places" above first.</span>
+            : <span className="text-xs text-muted">Uses OpenStreetMap with {a || b ? "your saved addresses" : "the two places you typed"} (driving distance; you still pick the mode).</span>}
     </div>
   );
 }
 
-function RouteForm({ r, factors, onSave, onCancel }: { r: Route; factors: Factor[]; onSave: (r: Route) => void; onCancel: () => void }) {
+function RouteForm({ r, factors, places, onSave, onCancel }: { r: Route; factors: Factor[]; places: Place[]; onSave: (r: Route) => void; onCancel: () => void }) {
   const [x, setX] = useState<Route>(r);
   const [exc, setExc] = useState("");
   const setLeg = (which: "outbound" | "return_legs", i: number, l: Leg) => {
@@ -431,10 +439,11 @@ function RouteForm({ r, factors, onSave, onCancel }: { r: Route; factors: Factor
     <div className="rise space-y-4 rounded-3xl border border-accent/40 bg-panel p-5">
       <div className="grid gap-3 sm:grid-cols-3">
         <div><label className={label} htmlFor="r-n">Route name</label><input id="r-n" className={field} value={x.name} onChange={(e) => setX({ ...x, name: e.target.value })} /></div>
-        <div><label className={label} htmlFor="r-o">From</label><input id="r-o" className={field} value={x.origin ?? ""} onChange={(e) => setX({ ...x, origin: e.target.value, name: x.name || `${e.target.value} → ${x.destination ?? ""}` })} /></div>
-        <div><label className={label} htmlFor="r-d">To</label><input id="r-d" className={field} value={x.destination ?? ""} onChange={(e) => setX({ ...x, destination: e.target.value })} /></div>
+        <datalist id="my-places">{places.map((p) => <option key={p.label} value={p.label}>{p.address}</option>)}</datalist>
+        <div><label className={label} htmlFor="r-o">From</label><input id="r-o" list="my-places" className={field} value={x.origin ?? ""} onChange={(e) => setX({ ...x, origin: e.target.value, name: x.name || `${e.target.value} → ${x.destination ?? ""}` })} /></div>
+        <div><label className={label} htmlFor="r-d">To</label><input id="r-d" list="my-places" className={field} value={x.destination ?? ""} onChange={(e) => setX({ ...x, destination: e.target.value })} /></div>
       </div>
-      <RouteDistance from={x.origin ?? ""} to={x.destination ?? ""} onUse={(km) => {
+      <RouteDistance from={x.origin ?? ""} to={x.destination ?? ""} places={places} onUse={(km) => {
         const i = Math.max(0, x.outbound.findIndex((l) => l.mode !== "walk" && l.mode !== "cycle"));
         setLeg("outbound", i, { ...x.outbound[i], km });
       }} />
@@ -482,6 +491,59 @@ function RouteForm({ r, factors, onSave, onCancel }: { r: Route; factors: Factor
   );
 }
 
+const DEFAULT_PLACES: Place[] = [{ label: "Home", address: "" }, { label: "College", address: "" }, { label: "Hostel", address: "" }];
+
+/** Saved addresses (Home, College, Hostel…): searched on OpenStreetMap, so routes measure real addresses, not a word. */
+function MyPlaces({ places, onSave }: { places: Place[]; onSave: (p: Place[]) => void }) {
+  const [list, setList] = useState<Place[]>(places);
+  const [q, setQ] = useState<Record<number, string>>({});
+  const [hits, setHits] = useState<{ i: number; results: { address: string; lat: number; lon: number }[] } | null>(null);
+  const [busy, setBusy] = useState<number | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const set = (i: number, p: Partial<Place>) => setList(list.map((x, k) => (k === i ? { ...x, ...p } : x)));
+  const search = (i: number) => {
+    const text = (q[i] ?? list[i].address).trim();
+    if (text.length < 3) { setErr("Type at least 3 characters of the address."); return; }
+    setBusy(i); setErr(null); setHits(null);
+    tools.placeSearch(text).then((r) => r.results.length ? setHits({ i, results: r.results }) : setErr("No match. Add the area and city, e.g. \"Koramangala, Bengaluru\"."))
+      .catch((e: Error) => setErr(e.message)).finally(() => setBusy(null));
+  };
+  return (
+    <div className="rounded-2xl bg-panel-2/50 p-4">
+      <p className="font-medium">My places</p>
+      <p className="mt-0.5 text-xs text-muted">Set the real address once; routes then measure from it. Search uses OpenStreetMap with only the text you type.</p>
+      <div className="mt-3 space-y-2.5">
+        {list.map((p, i) => (
+          <div key={i}>
+            <div className="grid grid-cols-[7rem_1fr_auto_auto] items-center gap-2">
+              <input aria-label="Place name" className={field} value={p.label} onChange={(e) => set(i, { label: e.target.value })} />
+              <input aria-label={`${p.label} address`} className={field} placeholder="Search an address, e.g. Koramangala, Bengaluru"
+                value={q[i] ?? p.address} onChange={(e) => { setQ({ ...q, [i]: e.target.value }); set(i, { address: e.target.value, lat: null, lon: null }); }}
+                onKeyDown={(e) => e.key === "Enter" && search(i)} />
+              <button type="button" className={btnGhost} disabled={busy === i} onClick={() => search(i)}><Icon name="search" size={15} /> {busy === i ? "…" : "Find"}</button>
+              <button type="button" aria-label={`Remove ${p.label}`} className="text-muted hover:text-warn" onClick={() => setList(list.filter((_, k) => k !== i))}><Icon name="trash" size={16} /></button>
+            </div>
+            {p.lat != null && <p className="ml-[7.5rem] mt-1 text-[11px] text-accent">✓ located on the map</p>}
+            {hits?.i === i && (
+              <ul className="ml-[7.5rem] mt-1.5 overflow-hidden rounded-xl border border-line bg-panel text-sm">
+                {hits.results.map((h) => (
+                  <li key={`${h.lat},${h.lon}`}><button type="button" className="w-full px-3 py-2 text-left hover:bg-accent-soft"
+                    onClick={() => { set(i, { address: h.address, lat: h.lat, lon: h.lon }); setQ({ ...q, [i]: h.address }); setHits(null); }}>{h.address}</button></li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ))}
+      </div>
+      {err && <p role="alert" className="mt-2 text-xs text-warn">{err}</p>}
+      <div className="mt-3 flex flex-wrap gap-3">
+        <button type="button" className="text-sm text-accent" onClick={() => setList([...list, { label: "Office", address: "" }])}>+ Add a place</button>
+        <button type="button" className={btnPrimary} onClick={() => onSave(list.filter((p) => p.label.trim()))}>Save places</button>
+      </div>
+    </div>
+  );
+}
+
 function Travel() {
   const [book, setBook] = useState<RouteBook | null>(null);
   const [factors, setFactors] = useState<Factor[]>([]);
@@ -491,11 +553,13 @@ function Travel() {
   useEffect(() => { me.routes().then(setBook).catch((e: Error) => setM({ err: e.message })); api.factors().then((x) => setFactors(x.factors)); }, []);
   const save = (b: RouteBook, note: string) => me.saveRoutes(b).then(() => { setBook(b); setEditing(null); setM({ ok: note }); }).catch((e: Error) => setM({ err: e.message }));
   if (!book) return <div className="h-64 animate-pulse rounded-3xl bg-panel-2" />;
+  const places = book.places?.length ? book.places : DEFAULT_PLACES;
   return (
     <Panel kicker="Inputs" title="Common routes" aside="Your recurring journeys, like Home → University. Each scheduled day appears on Home as an expected journey you can confirm, correct in one tap, or mark not taken. No GPS: location tracking could be an optional integration later, never a requirement.">
+      <div className="mb-5"><MyPlaces places={places} onSave={(p) => save({ ...book, places: p }, "Places saved.")} /></div>
       <div className="space-y-3">
         {book.routes.map((r) => editing?.id === r.id ? (
-          <RouteForm key={r.id} r={editing} factors={factors} onCancel={() => setEditing(null)}
+          <RouteForm key={r.id} r={editing} factors={factors} places={places} onCancel={() => setEditing(null)}
             onSave={(nr) => save({ ...book, routes: book.routes.map((k) => (k.id === nr.id ? nr : k)) }, `Saved ${nr.name}.`)} />
         ) : (
           <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line p-4">
@@ -509,7 +573,7 @@ function Travel() {
           </div>
         ))}
         {editing && !book.routes.some((r) => r.id === editing.id) && (
-          <RouteForm r={editing} factors={factors} onCancel={() => setEditing(null)} onSave={(nr) => save({ ...book, routes: [...book.routes, nr] }, `Added ${nr.name}.`)} />
+          <RouteForm r={editing} factors={factors} places={places} onCancel={() => setEditing(null)} onSave={(nr) => save({ ...book, routes: [...book.routes, nr] }, `Added ${nr.name}.`)} />
         )}
         {!editing && (
           <button className={btnPrimary} onClick={() => setEditing({ id: `route_${Date.now()}`, name: "", origin: "Home", destination: "", weekdays: [0, 1, 2, 3, 4], exceptions: [], frequency: "weekly",

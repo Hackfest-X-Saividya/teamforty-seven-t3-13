@@ -75,19 +75,48 @@ async def _google(client, key, origin, destination):
     return float(routes[0]["distanceMeters"])
 
 
-async def compute(origin: str, destination: str) -> dict:
+async def search(query: str, limit: int = 5) -> list[dict]:
+    """Address suggestions for saved places (OpenStreetMap Nominatim, India only, throttled and cached)."""
+    global _last_call
+    ck = ("search", query.lower())
+    if ck in _cache:
+        return _cache[ck]
+    try:
+        async with get_client() as client:
+            async with _throttle:
+                wait = MIN_INTERVAL - (time.monotonic() - _last_call)
+                if wait > 0:
+                    await asyncio.sleep(wait)
+                r = await client.get(NOMINATIM, params={"q": query, "format": "jsonv2", "limit": limit, "countrycodes": "in"})
+                _last_call = time.monotonic()
+            r.raise_for_status()
+            data = r.json()
+    except httpx.HTTPError:
+        raise RouteError(502, "Address search is unavailable right now. Try again, or type the address yourself.")
+    out = [{"address": str(d.get("display_name", ""))[:300], "lat": float(d["lat"]), "lon": float(d["lon"])} for d in data]
+    if len(_cache) >= CACHE_MAX:
+        _cache.pop(next(iter(_cache)))
+    _cache[ck] = out
+    return out
+
+
+async def compute(origin: str, destination: str, a_coords: tuple[float, float] | None = None,
+                  b_coords: tuple[float, float] | None = None) -> dict:
+    """Driving distance. With coordinates from a saved place, that end is not geocoded again."""
     prov = provider()
-    ck = (prov, origin.lower(), destination.lower())
+    ck = (prov, origin.lower(), destination.lower(), a_coords, b_coords)
     if ck in _cache:
         return {**_cache[ck], "cached": True}
     try:
         async with get_client() as client:
             if prov == "google":
-                meters = await _google(client, os.environ["GOOGLE_MAPS_API_KEY"].strip(), origin, destination)
+                o = f"{a_coords[0]},{a_coords[1]}" if a_coords else origin
+                d = f"{b_coords[0]},{b_coords[1]}" if b_coords else destination
+                meters = await _google(client, os.environ["GOOGLE_MAPS_API_KEY"].strip(), o, d)
                 found = {"origin": None, "destination": None}
             else:
-                a = await _geocode(client, origin)
-                b = await _geocode(client, destination)
+                a = (*a_coords, origin) if a_coords else await _geocode(client, origin)
+                b = (*b_coords, destination) if b_coords else await _geocode(client, destination)
                 meters = await _osrm(client, a, b)
                 found = {"origin": a[2], "destination": b[2]}
     except RouteError:

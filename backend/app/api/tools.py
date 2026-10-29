@@ -9,6 +9,7 @@
 import hashlib
 import json
 from pathlib import Path
+from typing import Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
@@ -85,13 +86,30 @@ def portal_import(b: PortalPick, who: Principal = Depends(current_user)) -> dict
 
 
 class RouteQuery(BaseModel):
-    origin: str = Field(min_length=2, max_length=160)
-    destination: str = Field(min_length=2, max_length=160)
+    origin: str = Field(min_length=2, max_length=300)
+    destination: str = Field(min_length=2, max_length=300)
+    origin_lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    origin_lon: Optional[float] = Field(default=None, ge=-180, le=180)
+    destination_lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    destination_lon: Optional[float] = Field(default=None, ge=-180, le=180)
 
 
 @router.post("/route-distance")
 async def route(q: RouteQuery, who: Principal = Depends(current_user)) -> dict:
+    a = (q.origin_lat, q.origin_lon) if q.origin_lat is not None and q.origin_lon is not None else None
+    b = (q.destination_lat, q.destination_lon) if q.destination_lat is not None and q.destination_lon is not None else None
     try:
-        return await route_distance.compute(q.origin.strip(), q.destination.strip())
+        return await route_distance.compute(q.origin.strip(), q.destination.strip(), a, b)
+    except route_distance.RouteError as e:
+        raise HTTPException(status_code=e.status, detail=e.message)
+
+
+@router.get("/places/search")
+async def place_search(q: str, who: Principal = Depends(current_user)) -> dict:
+    """Address suggestions for the user's saved places (OpenStreetMap). Only the typed text is sent."""
+    if len(q.strip()) < 3:
+        raise HTTPException(status_code=422, detail="Type at least 3 characters of the address.")
+    try:
+        return {"results": await route_distance.search(q.strip()[:200])}
     except route_distance.RouteError as e:
         raise HTTPException(status_code=e.status, detail=e.message)

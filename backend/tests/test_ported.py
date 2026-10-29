@@ -39,7 +39,7 @@ def test_pdf_bill_goes_to_review_queue_and_is_checked():
 
 
 def test_route_distance_uses_lookup(monkeypatch):
-    async def fake(origin, destination):
+    async def fake(origin, destination, a=None, b=None):
         return {"provider": "osrm", "distance_km": 7.4, "basis": "driving road distance", "cached": False}
     monkeypatch.setattr(route_distance, "compute", fake)
     with TestClient(app) as c:
@@ -57,3 +57,26 @@ def test_png_reading_counts_as_cooking_gas():
         c.post("/api/me/inputs/remove", json={"period": "2026-10", "field": "png"})
         lines = next(m for m in c.get("/api/me/inputs").json()["months"] if m["period"] == "2026-10")["lines"]
         assert not any(l["id"] == "png" for l in lines)
+
+
+def test_saved_places_and_coordinates(monkeypatch):
+    seen = {}
+
+    async def fake_search(q, limit=5):
+        return [{"address": "RV University, Mysuru Road, Bengaluru", "lat": 12.92, "lon": 77.50}]
+
+    async def fake_compute(origin, destination, a=None, b=None):
+        seen.update(origin=origin, a=a, b=b)
+        return {"provider": "osrm", "distance_km": 9.1, "basis": "driving road distance", "cached": False}
+    monkeypatch.setattr(route_distance, "search", fake_search)
+    monkeypatch.setattr(route_distance, "compute", fake_compute)
+    with TestClient(app) as c:
+        assert c.get("/api/me/places/search", params={"q": "RV University"}).json()["results"][0]["lat"] == 12.92
+        assert c.get("/api/me/places/search", params={"q": "RV"}).status_code == 422
+        book = c.get("/api/me/routes").json()
+        book["places"] = [{"label": "Home", "address": "Koramangala, Bengaluru", "lat": 12.93, "lon": 77.62}]
+        assert c.put("/api/me/routes", json=book).status_code == 200
+        assert c.get("/api/me/routes").json()["places"][0]["label"] == "Home"
+        r = c.post("/api/me/route-distance", json={"origin": "Koramangala, Bengaluru", "destination": "RV University",
+                                                   "origin_lat": 12.93, "origin_lon": 77.62}).json()
+        assert r["distance_km"] == 9.1 and seen["a"] == (12.93, 77.62) and seen["b"] is None
