@@ -1,5 +1,7 @@
 # Carbon Aura
 
+Official HackFest 2026 repository for team TeamForty Seven (T3-13), repo `teamforty-seven-t3-13`.
+
 *Formerly CampusLedger.*
 
 A carbon footprint tracker for Indian students and campuses (Hack Fest 2026, PS-01). Every number shows its formula, its emission factor, the factor's source and year, and an illustrative ± range.
