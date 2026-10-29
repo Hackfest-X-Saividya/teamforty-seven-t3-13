@@ -4,6 +4,9 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import "./index.css";
 
+// Saved theme choice (light / dark); none = follow the system.
+try { const th = localStorage.getItem("ca-theme"); if (th) document.documentElement.dataset.theme = th; } catch { /* storage blocked */ }
+
 // Cards and hero panels glide in as they scroll into view (skipped for people who prefer reduced motion).
 function setupReveal() {
   if (!("IntersectionObserver" in window) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { auth } from "../api";
 import { useAuth } from "../auth";
-import { Logo } from "../components/Shell";
+import { Logo, ThemeToggle } from "../components/Shell";
 import { Leaves } from "../components/Leaves";
 import type { InstitutionOut, Mode } from "../types";
 
@@ -112,6 +112,7 @@ export default function Login() {
       </section>
 
       <section className="flex items-center justify-center px-5 py-10">
+        <ThemeToggle className="fixed right-4 top-4 z-10" />
         <div className="rise w-full max-w-[420px]">
           <div className="mb-8 lg:hidden"><Logo /></div>
           <h2 className="font-serif text-3xl">{isNew ? "Create your account" : "Welcome back"}</h2>

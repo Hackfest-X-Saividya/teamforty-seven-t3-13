@@ -136,6 +136,27 @@ export function Logo({ light = false }: { light?: boolean }) {
   );
 }
 
+/** Light (cream and forest) / dark switch; remembered per browser. */
+export function ThemeToggle({ className = "" }: { className?: string }) {
+  const sysDark = () => window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const [dark, setDark] = useState(() => (document.documentElement.dataset.theme ?? (sysDark() ? "dark" : "light")) === "dark");
+  const flip = () => {
+    const next = dark ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("ca-theme", next); } catch { /* storage blocked */ }
+    setDark(!dark);
+  };
+  return (
+    <button onClick={flip} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} title={dark ? "Light mode" : "Dark mode"}
+      className={`grid h-8 w-8 place-items-center rounded-full text-muted ring-1 ring-line transition hover:text-text ${className}`}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+        {dark ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>
+          : <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" />}
+      </svg>
+    </button>
+  );
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
   const mode = modeOf(pathname);
@@ -165,6 +186,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <button className="rounded-lg p-1.5 text-muted hover:text-text lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Icon name="menu" /></button>
           <span className="lg:hidden"><span className="hidden sm:inline"><Logo /></span></span>
           <div className="flex flex-1 justify-center"><ModeSwitcher mode={mode} /></div>
+          <ThemeToggle />
           <div className="hidden items-center gap-2 sm:flex">
             <span className="grid h-8 w-8 place-items-center rounded-full bg-accent text-[13px] font-semibold text-ink" title={user?.email}>
               {(user?.name || "?").slice(0, 1).toUpperCase()}
