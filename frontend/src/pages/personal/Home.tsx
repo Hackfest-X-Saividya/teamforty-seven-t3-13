@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { me } from "../../api";
+import { api, me } from "../../api";
 import { useAuth } from "../../auth";
 import { DailyTargets } from "../../components/DailyTargets";
 import { ImportReview } from "../../components/ImportReview";
@@ -11,7 +11,7 @@ import { RoutesToday } from "../../components/RoutesToday";
 import { DetailPanel, type Detail } from "../../components/DetailPanel";
 import { CountUp, Kicker, Segmented, Sparkline, StatusPill, addDays, btnGhost, btnPrimary, dayLabel, isoDay } from "../../components/kit";
 import { kg, pct } from "../../format";
-import type { CategoryResult, Dashboard, Targets, View } from "../../types";
+import type { CategoryResult, Dashboard, Factor, Targets, View } from "../../types";
 
 const CAT_META: Record<string, { icon: string; blurb: string }> = {
   travel: { icon: "route", blurb: "Your routes and trips" },
@@ -41,12 +41,40 @@ function Confidence({ d }: { d: Dashboard["current"] }) {
   );
 }
 
-function Hero({ d, dash }: { d: Dashboard["current"]; dash: Dashboard }) {
+/** "What this looks like", using only factors already in the app's table (the formula is in each tooltip). */
+function Equivalents({ kgv, factors }: { kgv: number; factors: Factor[] }) {
+  const f = (id: string) => factors.find((x) => x.id === id);
+  const car = f("car_petrol_hatchback_lt1400"), grid = f("grid_india_fy2025_26"), lpg = f("fuel_lpg");
+  const items = [
+    car && { v: kgv / car.value, unit: "km", what: "alone in a petrol hatchback", how: `${kgv.toFixed(2)} kg ÷ ${car.value} ${car.unit}` },
+    grid && { v: kgv / grid.value, unit: "kWh", what: "of grid electricity", how: `${kgv.toFixed(2)} kg ÷ ${grid.value} ${grid.unit} (CEA FY 2025-26)` },
+    lpg && { v: kgv / lpg.value, unit: "kg", what: "of LPG burned", how: `${kgv.toFixed(2)} kg ÷ ${lpg.value} ${lpg.unit}` },
+  ].filter(Boolean) as { v: number; unit: string; what: string; how: string }[];
+  if (!items.length || kgv <= 0) return null;
+  return (
+    <div className="mt-5">
+      <p className="text-[11px] uppercase tracking-[0.2em] text-[#a9bba9]">That's about the same as</p>
+      <ul className="mt-2 flex flex-wrap gap-2">
+        {items.map((i) => (
+          <li key={i.unit} title={i.how} className="rounded-full bg-white/[0.07] px-3 py-1 text-[13px] text-[#e9e3d2] ring-1 ring-white/10">
+            <span className="font-semibold tabular-nums">{i.v.toLocaleString("en-IN", { maximumFractionDigits: i.v < 10 ? 1 : 0 })} {i.unit}</span> {i.what}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Hero({ d, dash, factors }: { d: Dashboard["current"]; dash: Dashboard; factors: Factor[] }) {
   const base = dash.baseline_kg;
   const diff = base ? (d.total_kg - base) / base : null;
   const word = d.window.view === "daily" ? "Today's footprint" : d.window.view === "weekly" ? "This week" : "This month";
+  // The aura: calm green below your own baseline, warm amber above it, champagne when there is no baseline yet.
+  const aura = diff === null ? "#d4b67a" : diff <= -0.02 ? "#7cc49a" : diff >= 0.02 ? "#e0a25a" : "#c9d6a2";
+  const mood = diff === null ? "Building your baseline" : diff <= -0.02 ? "Calm aura: below your usual" : diff >= 0.02 ? "Warm aura: above your usual" : "Steady aura: right on your usual";
   return (
     <section className="hero grain relative overflow-hidden rounded-[28px] p-6 shadow-[var(--shadow-lift)] sm:p-8" aria-labelledby="fp-title">
+      <div aria-hidden className="aura pointer-events-none absolute -left-24 -top-16 h-[28rem] w-[28rem] rounded-full blur-2xl" style={{ background: `radial-gradient(circle, ${aura}b3 0%, ${aura}55 35%, ${aura}14 60%, transparent 72%)` }} />
       <Leaves count={9} />
       <div className="relative grid gap-6 sm:grid-cols-[1.4fr_1fr] sm:items-end">
         <div>
@@ -57,13 +85,17 @@ function Hero({ d, dash }: { d: Dashboard["current"]; dash: Dashboard }) {
             <span className="ml-2 font-sans text-xl font-normal text-[#c5d2c3]">kg CO₂e</span>
           </p>
           <p className="mt-2 text-sm text-[#c5d2c3]">likely {kg(d.low)} – {kg(d.high)} (illustrative range)</p>
-          {diff !== null && (
-            <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm text-[#f3eee0]">
-              <span aria-hidden>{diff <= 0 ? "↓" : "↑"}</span>
-              {pct(Math.abs(diff))} {diff <= 0 ? "below" : "above"} your baseline
-              <span className="text-[#a9bba9]">({kg(base!)})</span>
-            </p>
-          )}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm text-[#f3eee0]">
+              <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: aura, boxShadow: `0 0 10px ${aura}` }} />{mood}
+            </span>
+            {diff !== null && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-sm text-[#f3eee0]">
+                <span aria-hidden>{diff <= 0 ? "↓" : "↑"}</span>{pct(Math.abs(diff))} vs baseline <span className="text-[#a9bba9]">({kg(base!)})</span>
+              </span>
+            )}
+          </div>
+          <Equivalents kgv={d.total_kg} factors={factors} />
         </div>
         <div className="rounded-2xl bg-black/15 p-4 ring-1 ring-white/10 backdrop-blur-sm">
           <Confidence d={d} />
@@ -107,6 +139,8 @@ export default function Home() {
   const [targets, setTargets] = useState<Targets | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [loadingSample, setLoadingSample] = useState(false);
+  const [factors, setFactors] = useState<Factor[]>([]);
+  useEffect(() => { api.factors().then((x) => setFactors(x.factors)).catch(() => undefined); }, []);
 
   const load = useCallback(() => { me.dashboard(view, day).then(setD).catch((e: Error) => setErr(e.message)); }, [view, day]);
   useEffect(() => { load(); }, [load]);
@@ -166,13 +200,13 @@ export default function Home() {
       <ImportReview onSaved={load} />
 
       <div className="mt-6 grid gap-5 lg:grid-cols-[1.55fr_1fr]">
-        <Hero d={cur} dash={d} />
+        <Hero d={cur} dash={d} factors={factors} />
         <section className="surface flex flex-col items-center justify-between rounded-[28px] p-5" aria-labelledby="garden-title">
           <div className="flex w-full items-center justify-between">
             <h2 id="garden-title" className="font-serif text-xl">EcoGarden</h2>
             <Link to="/garden" className="text-xs text-accent underline-offset-4 hover:underline">Open</Link>
           </div>
-          <div className="w-full max-w-[240px]"><GardenArt stage={targets?.garden.stage ?? 0} progress={targets?.garden.progress ?? 0} size={240} /></div>
+          <div className="w-full max-w-[240px]"><GardenArt stage={targets?.garden.stage ?? 0} progress={targets?.garden.progress ?? 0} size={240} interactive streak={targets?.points.streak_days ?? 0} /></div>
           {targets && (
             <div className="w-full">
               <div className="flex items-baseline justify-between text-sm">

@@ -57,6 +57,7 @@ class Campus(BaseModel):
     canteen_lpg_log: list[FuelLogEntry] = []        # kg
     electricity_bills: list[FuelLogEntry] = []      # actual monthly kWh from the bills (for reconciliation)
     fuel_provenance: Provenance = "measured"
+    annual_goal_kg: Optional[float] = None          # set by a campus administrator (dashboard budget)
 
 
 class LoadResult(BaseModel):

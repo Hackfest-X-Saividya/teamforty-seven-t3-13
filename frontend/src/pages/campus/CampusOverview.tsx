@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bar, BarChart, CartesianGrid, ComposedChart, LabelList, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { api, transport } from "../../api";
+import { CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { api, hub, transport, type CampusOverviewData } from "../../api";
+import { BudgetCard, Heatmap, ScopePillar, VBars } from "../../components/dash";
 import { useAuth } from "../../auth";
 import { Icon } from "../../components/Icon";
-import { Leaves } from "../../components/Leaves";
-import { CountUp, Kicker, PageTitle } from "../../components/kit";
+import { Kicker, PageTitle } from "../../components/kit";
 import { kg, monthLabel, pct } from "../../format";
 import type { CampusPrediction, ReconcileResponse, TransportView } from "../../types";
 
@@ -21,8 +21,11 @@ export default function CampusOverview() {
   const [tr, setTr] = useState<TransportView | null>(null);
   const [an, setAn] = useState<Anomaly[]>([]);
   const [err, setErr] = useState<string | null>(null);
+  const [ov, setOv] = useState<CampusOverviewData | null>(null);
+  const refresh = useCallback(() => { hub.campusOverview().then(setOv).catch(() => undefined); }, []);
 
   useEffect(() => {
+    refresh();
     api.predict().then(setP).catch((e: Error) => setErr(e.message));
     api.reconcile(0.15).then(setRec).catch(() => undefined);
     transport.get("campus").then(setTr).catch(() => undefined);
@@ -32,16 +35,9 @@ export default function CampusOverview() {
   if (err) return <p role="alert" className="p-10 text-center text-warn">Could not load the campus: {err}</p>;
   if (!p) return <div className="space-y-4 p-8"><div className="h-60 animate-pulse rounded-[28px] bg-panel-2" /><div className="h-72 animate-pulse rounded-[28px] bg-panel-2" /></div>;
 
-  const buildings = Object.values(p.rooms.reduce<Record<string, { name: string; kg: number; kwh: number; rooms: number }>>((acc, r) => {
-    const b = r.building ?? "Main building";
-    acc[b] = acc[b] ?? { name: b, kg: 0, kwh: 0, rooms: 0 };
-    acc[b].kg += r.kg; acc[b].kwh += r.kwh; acc[b].rooms += 1;
-    return acc;
-  }, {})).sort((a, b) => b.kg - a.kg).map((b) => ({ ...b, t: b.kg / 1000, label: kg(b.kg) }));
   const monthly = (rec?.months ?? []).map((x) => ({ name: monthLabel(x.label), predicted: x.predicted_kwh, actual: x.actual_kwh, flagged: x.flagged }));
   const flagged = an.filter((a) => a.flagged);
   const ps = p.summary.provenance_share;
-  const year = p.summary.total_kg;
   const monthTransport = tr?.result.total_kg ?? 0;
 
   return (
@@ -49,62 +45,19 @@ export default function CampusOverview() {
       {m?.is_sample && <p role="note" className="mt-4 rounded-full bg-warn/10 px-4 py-1.5 text-center text-xs tracking-wide text-warn">SAMPLE DATA: a fictional campus with made-up inventory, bills and routes.</p>}
       <PageTitle kicker="Campus dashboard" title={m?.institution_name ?? "Campus"}>Energy and emissions predicted bottom-up from every room's equipment and schedule, checked against the electricity bills.</PageTitle>
 
-      <section className="hero grain relative mt-6 overflow-hidden rounded-[28px] p-6 sm:p-8">
-        <Leaves count={7} />
-        <div className="relative grid gap-6 sm:grid-cols-4">
-          <div className="sm:col-span-2">
-            <p className="text-[12px] uppercase tracking-[0.22em] text-[#d4b67a]">Predicted per year · rooms + site fuel</p>
-            <p className="mt-3 font-serif text-6xl text-[#f6f0e1]"><CountUp value={year / 1000} format={(x) => x.toFixed(1)} /><span className="ml-2 font-sans text-lg text-[#c5d2c3]">t CO₂e</span></p>
-            <p className="mt-2 text-sm text-[#b9c6b8]">likely {kg(p.summary.low)} – {kg(p.summary.high)} · {Math.round(p.kwh).toLocaleString("en-IN")} kWh</p>
-          </div>
-          {[1, 2].map((s) => (
-            <div key={s} className="rounded-2xl bg-black/15 p-4 ring-1 ring-white/10">
-              <p className="text-[11px] uppercase tracking-[0.18em] text-[#a9bba9]">Scope {s}</p>
-              <p className="mt-1 font-serif text-3xl text-[#f6f0e1]">{kg(p.by_scope[String(s)] ?? 0)}</p>
-              <p className="text-xs text-[#a9bba9]">{s === 1 ? "diesel generator, canteen LPG" : "grid electricity (CEA)"}</p>
-            </div>
-          ))}
+      {ov ? (<>
+        <div className="mt-6"><BudgetCard b={ov.budget} year={ov.year} canEdit={m?.role === "admin"} onEditGoal={() => {
+          const v = prompt("Goal for this year in tonnes CO2e (empty = back to the default)", (ov.budget.goal_kg / 1000).toFixed(1));
+          if (v === null) return;
+          hub.setGoal(v.trim() ? Number(v) * 1000 : null).then(refresh);
+        }} /></div>
+        <div className="mt-5 grid gap-5 lg:grid-cols-[17rem_1fr]">
+          <ScopePillar total={p.summary.total_kg} low={p.summary.low} high={p.summary.high} scopes={ov.scopes} label="Predicted per year" note={ov.scope3_note} />
+          <Heatmap title={`Power by building, ${ov.heatmap.weekday}`} unit="kW" note={ov.heatmap.note} updated={ov.heatmap.updated} onTick={refresh}
+            rows={ov.heatmap.rows.map((r) => ({ name: r.name, values: r.kw }))} cols={ov.heatmap.hours.map((h) => String(h).padStart(2, "0"))} now={ov.heatmap.now_hour} />
         </div>
-      </section>
-
-      <div className="mt-5 grid gap-5 lg:grid-cols-[1.25fr_1fr]">
-        <section className="surface rounded-[28px] p-5 sm:p-6">
-          <div className="flex items-end justify-between"><div><Kicker>Buildings</Kicker><h2 className="mt-1 font-serif text-2xl">Where the energy goes</h2></div>
-            <Link to="/campus/rooms" className="text-sm text-accent">Rooms & equipment →</Link></div>
-          <div className="mt-4" style={{ height: buildings.length * 46 + 20 }} role="img" aria-label="Predicted CO2e per building per year">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={buildings} layout="vertical" margin={{ left: 8, right: 64 }}>
-                <XAxis type="number" hide />
-                <YAxis type="category" dataKey="name" width={124} tickLine={false} axisLine={false} tick={{ fill: "var(--color-text)", fontSize: 13 }} />
-                <Tooltip contentStyle={tip} cursor={{ fill: "var(--color-panel-2)" }} formatter={(v) => [kg(Number(v) * 1000), "CO₂e / year"]} />
-                <Bar dataKey="t" fill="var(--ramp-2)" radius={[0, 6, 6, 0]} barSize={20} animationDuration={700}>
-                  <LabelList dataKey="label" position="right" fill="var(--color-muted)" fontSize={12} />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <p className="mt-2 text-xs text-muted">{p.rooms.length} rooms in {buildings.length} buildings. Room-level detail, schedules and measured wattages are under Buildings & equipment.</p>
-        </section>
-
-        <section className="surface rounded-[28px] p-5 sm:p-6">
-          <Kicker>Data quality</Kicker><h2 className="mt-1 font-serif text-2xl">How sure are we?</h2>
-          <div className="mt-5 flex h-3 overflow-hidden rounded-full" aria-hidden>
-            {(["measured", "entered", "assumed"] as const).map((k) => ps[k] > 0 && <span key={k} className={`prov-bg-${k}`} style={{ width: `${ps[k] * 100}%` }} />)}
-          </div>
-          <ul className="mt-3 space-y-1.5 text-sm">
-            {(["measured", "entered", "assumed"] as const).map((k) => (
-              <li key={k} className="flex items-center justify-between"><span className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full prov-dot-${k}`} />{k === "assumed" ? "Assumed (catalog wattage)" : k === "measured" ? "Measured" : "Entered"}</span><span className="tabular-nums text-muted">{pct(ps[k])}</span></li>
-            ))}
-          </ul>
-          {rec && (
-            <div className="mt-6 rounded-2xl bg-panel-2/60 p-4">
-              <p className="text-sm font-medium">Prediction vs bills (whole year)</p>
-              <p className="mt-1 font-serif text-2xl">{pct(Math.abs(rec.annual.actual_kwh - rec.annual.predicted_kwh) / (rec.annual.predicted_kwh || 1))} {rec.annual.actual_kwh >= rec.annual.predicted_kwh ? "more billed than predicted" : "less billed than predicted"}</p>
-              <p className="text-xs text-muted">{Math.round(rec.annual.predicted_kwh).toLocaleString("en-IN")} kWh predicted vs {Math.round(rec.annual.actual_kwh).toLocaleString("en-IN")} kWh billed{rec.annual.flagged ? " · above the 15% default threshold" : " · within the 15% default threshold"}</p>
-            </div>
-          )}
-        </section>
-      </div>
+        <div className="mt-5"><VBars kicker="Buildings" title="Where the energy goes (per year)" data={ov.buildings} /></div>
+      </>) : <div className="mt-6 h-80 animate-pulse rounded-[28px] bg-panel-2" />}
 
       <section className="surface mt-5 rounded-[28px] p-5 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3"><div><Kicker>Electricity</Kicker><h2 className="mt-1 font-serif text-2xl">Predicted vs measured, month by month</h2></div>
@@ -155,6 +108,24 @@ export default function CampusOverview() {
           <p className="mt-4 font-serif text-xl">Reports</p><p className="mt-1 text-sm text-muted">A printable report and a CSV of every line with its formula and source.</p>
         </Link>
       </div>
+        <section className="surface mt-10 rounded-[28px] p-5 opacity-90 sm:p-6">
+          <Kicker>Data quality</Kicker><h2 className="mt-1 font-serif text-2xl">How sure are we?</h2>
+          <div className="mt-5 flex h-3 overflow-hidden rounded-full" aria-hidden>
+            {(["measured", "entered", "assumed"] as const).map((k) => ps[k] > 0 && <span key={k} className={`prov-bg-${k}`} style={{ width: `${ps[k] * 100}%` }} />)}
+          </div>
+          <ul className="mt-3 space-y-1.5 text-sm">
+            {(["measured", "entered", "assumed"] as const).map((k) => (
+              <li key={k} className="flex items-center justify-between"><span className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full prov-dot-${k}`} />{k === "assumed" ? "Assumed (catalog wattage)" : k === "measured" ? "Measured" : "Entered"}</span><span className="tabular-nums text-muted">{pct(ps[k])}</span></li>
+            ))}
+          </ul>
+          {rec && (
+            <div className="mt-6 rounded-2xl bg-panel-2/60 p-4">
+              <p className="text-sm font-medium">Prediction vs bills (whole year)</p>
+              <p className="mt-1 font-serif text-2xl">{pct(Math.abs(rec.annual.actual_kwh - rec.annual.predicted_kwh) / (rec.annual.predicted_kwh || 1))} {rec.annual.actual_kwh >= rec.annual.predicted_kwh ? "more billed than predicted" : "less billed than predicted"}</p>
+              <p className="text-xs text-muted">{Math.round(rec.annual.predicted_kwh).toLocaleString("en-IN")} kWh predicted vs {Math.round(rec.annual.actual_kwh).toLocaleString("en-IN")} kWh billed{rec.annual.flagged ? " · above the 15% default threshold" : " · within the 15% default threshold"}</p>
+            </div>
+          )}
+        </section>
     </main>
   );
 }

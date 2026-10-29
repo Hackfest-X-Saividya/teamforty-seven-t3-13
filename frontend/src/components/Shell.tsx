@@ -17,7 +17,7 @@ export const NAV: Record<Mode, { title: string; items: Item[] }> = {
     items: [
       { to: "/", label: "Home", icon: "home", end: true },
       { to: "/inputs", label: "Inputs", icon: "inputs" },
-      { to: "/simulate", label: "What-if simulations", icon: "sliders" },
+      { to: "/simulate", label: "What if…?", icon: "sliders" },
       { to: "/garden", label: "EcoGarden", icon: "leaf" },
       { to: "/insights", label: "History & insights", icon: "chart" },
       { to: "/settings", label: "Settings", icon: "settings" },
@@ -31,7 +31,7 @@ export const NAV: Record<Mode, { title: string; items: Item[] }> = {
       { to: "/campus/transport", label: "Transport", icon: "bus" },
       { to: "/campus/simulator", label: "Simulations", icon: "sliders" },
       { to: "/campus/plan", label: "Targets & bills", icon: "target" },
-      { to: "/campus/iot", label: "IoT lab planner", icon: "chip" },
+      { to: "/campus/labs", label: "Labs", icon: "chip" },
       { to: "/campus/report", label: "Reports", icon: "file" },
       { to: "/campus/settings", label: "Settings", icon: "settings" },
     ],
@@ -109,14 +109,29 @@ function SideNav({ mode, onPick }: { mode: Mode; onPick?: () => void }) {
   );
 }
 
+/** Carbon Aura mark: a twirl of spaghetti whose single strand wiggles along the ground and rises into a leaf, inside an aura. */
+const STRAND = "M21.5 47.5c-4.6.6-7.6-2.4-6.4-5.8 1.2-3.3 6.2-3.7 7.6-.8 1.3 2.7-1.6 4.9-3.6 3.6-1.7-1.1-.7-3.4 1-3.1M22.7 41c2.2-2.6 4.6-2.4 6.1-.3 1.4 2 3.6 2.1 5.2.2C33 31 38.5 20.5 49.5 16.5 49.3 29 43.5 39.2 34 40.9M34.6 40c3.4-6.2 7.6-11.6 12.6-16";
+
+export function Mark({ size = 28, light = false }: { size?: number; light?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden className="shrink-0">
+      <defs>
+        <radialGradient id={light ? "mk-a-l" : "mk-a"} cx="50%" cy="45%" r="55%">
+          <stop offset="0" stopColor={light ? "#fbf6ea" : "#1f4630"} /><stop offset="1" stopColor={light ? "#efe6d0" : "#0f2017"} />
+        </radialGradient>
+      </defs>
+      <circle cx="32" cy="32" r="31" fill={`url(#${light ? "mk-a-l" : "mk-a"})`} />
+      <circle cx="32" cy="32" r="26.5" fill="none" stroke={light ? "#1f6b49" : "#d4b67a"} strokeOpacity="0.28" />
+      <path d={STRAND} fill="none" stroke={light ? "#1f5a40" : "#ecd9ab"} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function Logo({ light = false }: { light?: boolean }) {
   return (
     <span className="flex items-center gap-2">
-      <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden>
-        <circle cx="16" cy="16" r="15" fill={light ? "#f3eee0" : "var(--color-forest)"} />
-        <path d="M10 22c0-7 4.5-11 12-11.5C21.6 18 17 22 10 22zm0 0 6-6" fill="none" stroke={light ? "#1f6b49" : "#d4b67a"} strokeWidth="1.8" strokeLinecap="round" />
-      </svg>
-      <span className={`font-serif text-[19px] tracking-tight ${light ? "text-[#f3eee0]" : "text-text"}`}>CampusLedger</span>
+      <Mark light={light} />
+      <span className={`font-serif text-[19px] tracking-tight ${light ? "text-[#f3eee0]" : "text-text"}`}>Carbon <span className="italic text-champagne">Aura</span></span>
     </span>
   );
 }

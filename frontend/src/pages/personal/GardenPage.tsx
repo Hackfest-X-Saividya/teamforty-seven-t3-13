@@ -18,7 +18,10 @@ export default function GardenPage() {
       <PageTitle kicker="Personal" title="EcoGarden">Your garden grows with EcoPoints from daily targets. Points reward consistency; they are not carbon or water savings.</PageTitle>
       <div className="mt-8 grid gap-5 lg:grid-cols-[1.3fr_1fr]">
         <section className="surface overflow-hidden rounded-[28px]" aria-label="Your garden">
-          <div className="p-3"><GardenArt stage={g.stage} progress={g.progress} size={720} /></div>
+          <div className="relative p-3">
+            <GardenArt stage={g.stage} progress={g.progress} size={720} interactive streak={t.points.streak_days} />
+            <p className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 rounded-full bg-black/35 px-3 py-1 text-xs text-[#f6f0e1] backdrop-blur-sm">Tap the garden to water it</p>
+          </div>
           <div className="px-6 pb-6">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div><Kicker>Stage {g.stage + 1} of {t.stages.length}</Kicker><p className="mt-1 font-serif text-3xl">{g.name}</p></div>
@@ -49,6 +52,37 @@ export default function GardenPage() {
           </section>
         </div>
       </div>
+      <section className="surface mt-5 rounded-[28px] p-5 sm:p-6" aria-labelledby="journey">
+        <Kicker>Your garden's journey</Kicker>
+        <h2 id="journey" className="mt-1 font-serif text-2xl">Collect every stage</h2>
+        <div className="no-scrollbar -mx-2 mt-4 flex snap-x gap-3 overflow-x-auto px-2 pb-2">
+          {t.stages.map((s, i) => {
+            const got = i <= g.stage;
+            return (
+              <figure key={s.name} className={`w-40 shrink-0 snap-start rounded-2xl p-2 ring-1 transition ${i === g.stage ? "bg-accent-soft ring-accent" : "bg-panel-2/50 ring-line"}`}>
+                <div className={got ? "" : "opacity-35 grayscale"}><GardenArt stage={i} progress={0.6} size={150} /></div>
+                <figcaption className="mt-2 px-1 text-xs">
+                  <span className="flex items-center justify-between font-medium">{s.name}{got ? <span className="text-accent">✓</span> : <span className="text-muted">{s.points} pts</span>}</span>
+                  <span className="text-muted">{got ? s.unlock : "Locked"}</span>
+                </figcaption>
+              </figure>
+            );
+          })}
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          {[
+            { on: t.points.streak_days >= 3, icon: "🐞", title: "Ladybird visitor", how: "keep a 3-day streak" },
+            { on: g.stage >= 3, icon: "🦋", title: "Butterflies", how: "reach Sapling" },
+            { on: new Date().getHours() >= 20 || new Date().getHours() < 5, icon: "✨", title: "Fireflies", how: "visit after 8 pm" },
+          ].map((v) => (
+            <div key={v.title} className={`flex items-center gap-3 rounded-2xl p-3 ring-1 ${v.on ? "bg-accent-soft ring-accent/40" : "bg-panel-2/40 ring-line"}`}>
+              <span className={`text-2xl ${v.on ? "float-y" : "grayscale opacity-50"}`} aria-hidden>{v.icon}</span>
+              <span className="text-sm"><span className="block font-medium">{v.title}</span><span className="text-xs text-muted">{v.on ? "In your garden now" : `Appears when you ${v.how}`}</span></span>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <section className="surface mt-5 grid gap-6 rounded-[28px] p-5 sm:grid-cols-2 sm:p-6">
         <div>
           <Kicker>How points work</Kicker>

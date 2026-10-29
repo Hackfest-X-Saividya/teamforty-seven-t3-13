@@ -99,7 +99,7 @@ def _category(a: Activity) -> str:
     if a.kind == "trip":
         return "travel"
     if a.kind == "fuel":
-        return "cooking_gas" if a.factor_id == "fuel_lpg" else "travel"
+        return "cooking_gas" if a.factor_id in ("fuel_lpg", "fuel_png") else "travel"
     return a.kind   # electricity / waste
 
 

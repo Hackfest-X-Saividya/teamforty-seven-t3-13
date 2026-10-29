@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { me } from "../../api";
 import { MODE_DEFAULT } from "../../components/RoutesToday";
-import { CountUp, Empty, Kicker, PageTitle, Segmented, btnGhost } from "../../components/kit";
+import { CountUp, Empty, Kicker, Segmented, btnGhost } from "../../components/kit";
 import { inr, kg, monthLabel, pct } from "../../format";
 import type { WhatIfBase, WhatIfResult } from "../../types";
 
@@ -38,7 +38,7 @@ const initial = (b: WhatIfBase): Sim => ({
   elec: 0, lpg: 0, waste: 0,
 });
 
-export default function Simulate() {
+export function Months() {
   const [base, setBase] = useState<WhatIfBase | null>(null);
   const [sim, setSim] = useState<Sim | null>(null);
   const [months, setMonths] = useState<"3" | "6" | "12">("6");
@@ -76,16 +76,15 @@ export default function Simulate() {
   if (err) return <p role="alert" className="p-10 text-center text-warn">Could not run the simulation: {err}</p>;
   if (!base) return <div className="p-8"><div className="h-80 animate-pulse rounded-3xl bg-panel-2" /></div>;
   if (!base.has_data || !sim) return (
-    <main className="px-4 pb-24 sm:px-8"><PageTitle kicker="Personal" title="What-if simulations" />
-      <div className="mt-8"><Empty title="Nothing to simulate yet" action={<Link to="/inputs" className={btnGhost}>Add inputs</Link>}>The simulator changes your own months. Add a month of inputs first.</Empty></div></main>
+    <div className="mt-6"><Empty title="Nothing to simulate yet" action={<Link to="/inputs" className={btnGhost}>Add inputs</Link>}>The simulator changes your own months. Add a month of inputs first.</Empty></div>
   );
 
   const data = (res?.series ?? []).map((s) => ({ ...s, name: monthLabel(s.period) }));
   const setTrip = (id: string, patch: Partial<TripState>) => { setPreset(null); setSim({ ...sim, trips: { ...sim.trips, [id]: { ...sim.trips[id], ...patch } } }); };
 
   return (
-    <main className="px-4 pb-24 sm:px-8">
-      <PageTitle kicker="Personal" title="What-if simulations">Move the controls; every month is recomputed by the engine with your changes applied to a copy of your own data.</PageTitle>
+    <div>
+      <p className="mt-6 text-sm text-muted">Move the controls; every month is recomputed by the engine with your changes applied to a copy of your own data.</p>
 
       <div className="no-scrollbar -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Quick scenarios">
         {PRESETS.map((p) => (
@@ -178,6 +177,6 @@ export default function Simulate() {
           </div>
         </section>
       </div>
-    </main>
+    </div>
   );
 }

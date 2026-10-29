@@ -3,6 +3,8 @@ import tempfile
 
 # Point the app at a throwaway database before anything imports app.db.
 os.environ["CAMPUSLEDGER_DB"] = os.path.join(tempfile.mkdtemp(), "test.db")
+# A developer's .env must not switch real AI calls on during tests (the loader never overrides a set variable).
+os.environ["AI_ENABLED"] = "0"
 
 import pytest
 from sqlmodel import select

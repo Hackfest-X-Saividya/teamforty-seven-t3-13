@@ -118,6 +118,19 @@
       "notes": "Derived by us: 63,100 kg CO2/TJ × 47.3 TJ/Gg = 2,984,630 kg CO2/Gg ≈ 2.985 kg CO2/kg. IPCC global defaults, not India-specific. Replaced the earlier unverified 2.98 placeholder; approved by the team on 2026-10-28."
     },
     {
+      "id": "fuel_png",
+      "label": "Piped natural gas (PNG)",
+      "category": "fuel",
+      "scope": 1,
+      "value": 1.9,
+      "unit": "kg CO2/SCM",
+      "quality": "unverified",
+      "source_name": "Carbon app v1.10 team derivation from a CSIR-IIP Indian PNG sample (2.756 kg CO2/kg × 0.690 kg/m3); cross-check: IPCC 2006 Vol 2 Ch 1 natural gas default 56,100 kg CO2/TJ × 48.0 TJ/Gg = 2.693 kg CO2/kg (× 0.690 = 1.86)",
+      "source_url": "https://www.ipcc-nggip.iges.or.jp/public/2006gl/pdf/2_Volume2/V2_1_Ch1_Introduction.pdf",
+      "source_year": 2006,
+      "notes": "Combustion CO2 per standard cubic metre (SCM, the unit on PNG bills). The CSIR-IIP sample composition and the 0.690 kg/m3 density were not opened by us, so this stays unverified until the team checks the source; the IPCC cross-check gives about 1.86. Composition varies by supplier."
+    },
+    {
       "id": "metro_india",
       "label": "Metro rail (per passenger-km)",
       "category": "transport",

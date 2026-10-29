@@ -20,11 +20,12 @@ from sqlmodel import select
 
 from app.ai.bill_scan import validate_fields
 from app.auth import Principal, current_user
-from app.db import ImportedBill, IngestToken, MonthlyRecord, User, session
-from app.engine.personal import ElectricityInput, PersonalInputs
+from app.db import ImportedBill, IngestToken, MonthlyRecord, PngReading, User, session
+from app.engine.personal import ElectricityInput, FuelInput, PersonalInputs
 
 router = APIRouter(prefix="/api")
-SOURCE_LABEL = {"n8n-gmail": "email import (n8n)"}
+SOURCE_LABEL = {"n8n-gmail": "email import (n8n)", "pdf-upload": "PDF bill", "portal-demo": "demo portal (simulated)"}
+UNIT = {"electricity": "kWh", "lpg": "kg", "png": "SCM"}
 
 
 def _hash(token: str) -> str:
@@ -119,44 +120,89 @@ def ingest_bill(body: BillIn, authorization: Optional[str] = Header(default=None
     if fields["kwh"] is None and not fields["period_end"]:
         raise HTTPException(status_code=422, detail="No kWh and no billing period end date: nothing to import.")
     issues = validate_fields(fields)
+    return queue_bill(user.profile_id, "electricity", body.source, body.source_ref, str(body.provider or ""),
+                      fields["period_start"], fields["period_end"], fields["kwh"], None, fields["amount_inr"], issues)
+
+
+def gas_issues(kind: str, qty: Optional[float], day: str) -> list[str]:
+    """Plausibility checks for gas imports (placeholders, docs/UNVERIFIED.md). Questions for the user, not errors."""
+    out = []
+    if qty is None:
+        out.append(f"{'LPG weight (kg)' if kind == 'lpg' else 'Gas used (SCM)'} is missing.")
+    elif kind == "lpg" and not 1 <= qty <= 50:
+        out.append(f"{qty:g} kg is unusual for one LPG refill.")
+    elif kind == "png" and not 1 <= qty <= 500:
+        out.append(f"{qty:g} SCM is outside 1–500 SCM for a home bill.")
+    if not day:
+        out.append("The date is missing or unreadable.")
+    return out
+
+
+def queue_bill(profile_id: int, kind: str, source: str, source_ref: str, provider: str, period_start: str, period_end: str,
+               kwh: Optional[float], quantity: Optional[float], amount: Optional[float], issues: list[str]) -> dict:
+    """Add one bill to the user's review queue unless it is a duplicate (same reference, or same kind + end date + amount used)."""
     with session() as s:
-        mine = s.exec(select(ImportedBill).where(ImportedBill.profile_id == user.profile_id,
-                                                 ImportedBill.status != "rejected")).all()
-        dup = next((b for b in mine if (body.source_ref and b.source_ref == body.source_ref)
-                    or (b.period_end == fields["period_end"] and b.kwh == fields["kwh"] and fields["period_end"])), None)
+        mine = s.exec(select(ImportedBill).where(ImportedBill.profile_id == profile_id, ImportedBill.status != "rejected")).all()
+        used = kwh if kind == "electricity" else quantity
+        dup = next((b for b in mine if (source_ref and b.source_ref == source_ref)
+                    or (period_end and b.kind == kind and b.period_end == period_end
+                        and (b.kwh if kind == "electricity" else b.quantity) == used)), None)
         if dup:
             return {"status": "duplicate", "id": dup.id, "message": "This bill was already imported; nothing changed."}
-        b = ImportedBill(profile_id=user.profile_id, source=body.source, source_ref=body.source_ref,
-                         provider=str(body.provider or "")[:120], period_start=fields["period_start"],
-                         period_end=fields["period_end"], kwh=fields["kwh"], amount_inr=fields["amount_inr"],
+        b = ImportedBill(profile_id=profile_id, kind=kind, source=source, source_ref=source_ref, provider=provider[:120],
+                         period_start=period_start, period_end=period_end, kwh=kwh, quantity=quantity, amount_inr=amount,
                          issues_json=json.dumps(issues), received_at=time.time())
         s.add(b)
         s.commit()
         s.refresh(b)
-    return {"status": "pending_review", "id": b.id, "issues": issues,
-            "message": "Saved for review. It is added to the footprint only after the user confirms it in CampusLedger."}
+        return {"status": "pending_review", "id": b.id, "issues": issues,
+                "message": "Saved for review. It is added to the footprint only after the user confirms it in Carbon Aura."}
 
 
-# ---------- review queue (signed-in user) ----------
+class GasIn(BaseModel):
+    """A gas bill from an automation: an LPG refill (kg, delivery date) or a PNG bill (SCM, billing period)."""
+    kind: str = Field(pattern="^(lpg|png)$")
+    provider: Optional[Any] = None
+    date: Optional[Any] = None                    # LPG delivery / invoice date
+    billing_period_start: Optional[Any] = None    # PNG
+    billing_period_end: Optional[Any] = None
+    quantity: Optional[Any] = None                # kg (LPG) or SCM (PNG)
+    bill_amount: Optional[Any] = None
+    source: str = Field(default="n8n-gmail", max_length=40)
+    source_ref: str = Field(default="", max_length=200)
+
+
+@router.post("/ingest/gas-bill")
+def ingest_gas(body: GasIn, authorization: Optional[str] = Header(default=None)) -> dict:
+    user = _token_user(authorization)
+    qty, end = _num(body.quantity), _day(body.billing_period_end or body.date)
+    if qty is None and not end:
+        raise HTTPException(status_code=422, detail="No quantity and no date: nothing to import.")
+    return queue_bill(user.profile_id, body.kind, body.source, body.source_ref, str(body.provider or ""),
+                      _day(body.billing_period_start), end, None, qty, _num(body.bill_amount), gas_issues(body.kind, qty, end))
+
 
 def _out(b: ImportedBill) -> dict:
-    return {"id": b.id, "source": b.source, "source_label": SOURCE_LABEL.get(b.source, b.source), "provider": b.provider,
-            "period_start": b.period_start, "period_end": b.period_end, "kwh": b.kwh, "amount_inr": b.amount_inr,
-            "issues": json.loads(b.issues_json), "status": b.status, "received_at": b.received_at}
+    return {"id": b.id, "kind": b.kind, "unit": UNIT.get(b.kind, ""), "source": b.source, "source_label": SOURCE_LABEL.get(b.source, b.source),
+            "provider": b.provider, "period_start": b.period_start, "period_end": b.period_end, "kwh": b.kwh, "quantity": b.quantity,
+            "amount_inr": b.amount_inr, "issues": json.loads(b.issues_json), "status": b.status, "received_at": b.received_at}
 
 
 @router.get("/me/imports")
-def list_imports(status: str = "pending", who: Principal = Depends(current_user)) -> dict:
+def list_imports(status: str = "pending", kind: Optional[str] = None, who: Principal = Depends(current_user)) -> dict:
     with session() as s:
-        rows = s.exec(select(ImportedBill).where(ImportedBill.profile_id == who.profile_id, ImportedBill.status == status)
-                      .order_by(ImportedBill.received_at.desc())).all()
+        q = select(ImportedBill).where(ImportedBill.profile_id == who.profile_id, ImportedBill.status == status)
+        if kind:
+            q = q.where(ImportedBill.kind == kind)
+        rows = s.exec(q.order_by(ImportedBill.received_at.desc())).all()
     return {"imports": [_out(b) for b in rows]}
 
 
 class ConfirmIn(BaseModel):
-    period_start: date
-    period_end: date
-    kwh: float = Field(gt=0)
+    period_start: Optional[date] = None
+    period_end: date                               # LPG: the delivery date
+    kwh: Optional[float] = Field(default=None, gt=0)
+    quantity: Optional[float] = Field(default=None, gt=0)
     amount_inr: Optional[float] = Field(default=None, ge=0)
     replace: bool = False
 
@@ -170,30 +216,58 @@ def _mine(s, who: Principal, import_id: int) -> ImportedBill:
     return b
 
 
+def _month(s, pid: int, period: str):
+    rec = s.exec(select(MonthlyRecord).where(MonthlyRecord.profile_id == pid, MonthlyRecord.period == period)).first()
+    return rec, (PersonalInputs.model_validate_json(rec.inputs_json) if rec else PersonalInputs(period=period))
+
+
 @router.post("/me/imports/{import_id}/confirm")
 def confirm_import(import_id: int, c: ConfirmIn, who: Principal = Depends(current_user)) -> dict:
-    issues = validate_fields(c.model_dump(mode="json"))
-    if any(i.startswith(("Units", "Billing period dates")) for i in issues):
-        raise HTTPException(status_code=422, detail=issues)
     period = c.period_end.strftime("%Y-%m")
     with session() as s:
         b = _mine(s, who, import_id)
-        rec = s.exec(select(MonthlyRecord).where(MonthlyRecord.profile_id == who.profile_id, MonthlyRecord.period == period)).first()
-        inputs = PersonalInputs.model_validate_json(rec.inputs_json) if rec else PersonalInputs(period=period)
-        if inputs.electricity and not c.replace:
-            raise HTTPException(status_code=409, detail=f"{period} already has {inputs.electricity.kwh:g} kWh "
-                                                        f"({inputs.electricity.provenance}). Replace it?")
-        inputs.electricity = ElectricityInput(kwh=c.kwh, provenance="measured", bill_amount_inr=c.amount_inr,
-                                              source=SOURCE_LABEL.get(b.source, b.source))
+        kind, label = b.kind, SOURCE_LABEL.get(b.source, b.source)
+        rec, inputs = _month(s, who.profile_id, period)
+        if b.kind == "electricity":
+            if c.kwh is None or c.period_start is None:
+                raise HTTPException(status_code=422, detail=["Units (kWh) and both billing dates are needed."])
+            issues = validate_fields({"period_start": c.period_start.isoformat(), "period_end": c.period_end.isoformat(),
+                                      "kwh": c.kwh, "amount_inr": c.amount_inr})
+            if any(i.startswith(("Units", "Billing period dates")) for i in issues):
+                raise HTTPException(status_code=422, detail=issues)
+            if inputs.electricity and not c.replace:
+                raise HTTPException(status_code=409, detail=f"{period} already has {inputs.electricity.kwh:g} kWh "
+                                                            f"({inputs.electricity.provenance}). Replace it?")
+            inputs.electricity = ElectricityInput(kwh=c.kwh, provenance="measured", bill_amount_inr=c.amount_inr, source=label)
+            saved = {"kwh": c.kwh}
+        else:
+            if c.quantity is None:
+                raise HTTPException(status_code=422, detail=["The quantity is needed."])
+            issues = gas_issues(b.kind, c.quantity, c.period_end.isoformat())
+            if b.kind == "lpg":
+                fid = f"lpg-refill-{c.period_end.isoformat()}"
+                if any(f.id == fid for f in inputs.fuels) and not c.replace:
+                    raise HTTPException(status_code=409, detail=f"A refill on {c.period_end.isoformat()} is already recorded. Replace it?")
+                inputs.fuels = [f for f in inputs.fuels if f.id != fid] + [FuelInput(id=fid, factor_id="fuel_lpg", quantity=c.quantity, provenance="measured")]
+            else:
+                if any(f.id == "png" for f in inputs.fuels) and not c.replace:
+                    raise HTTPException(status_code=409, detail=f"{period} already has a PNG reading. Replace it?")
+                inputs.fuels = [f for f in inputs.fuels if f.id != "png"] + [FuelInput(id="png", factor_id="fuel_png", quantity=c.quantity, provenance="measured")]
+                row = s.exec(select(PngReading).where(PngReading.profile_id == who.profile_id, PngReading.period == period)).first() \
+                    or PngReading(profile_id=who.profile_id, period=period, scm=0)
+                row.scm, row.provenance = c.quantity, "measured"
+                s.add(row)
+            saved = {"quantity": c.quantity, "unit": UNIT[b.kind]}
         if rec is None:
             rec = MonthlyRecord(profile_id=who.profile_id, period=period, inputs_json="", is_sample=False)
         rec.inputs_json = inputs.model_dump_json()
         b.status, b.decided_at = "confirmed", time.time()
-        b.period_start, b.period_end, b.kwh, b.amount_inr = c.period_start.isoformat(), c.period_end.isoformat(), c.kwh, c.amount_inr
+        b.period_start = c.period_start.isoformat() if c.period_start else b.period_start
+        b.period_end, b.kwh, b.quantity, b.amount_inr = c.period_end.isoformat(), c.kwh, c.quantity, c.amount_inr
         s.add(rec)
         s.add(b)
         s.commit()
-    return {"saved_period": period, "kwh": c.kwh, "provenance": "measured", "warnings": issues}
+    return {"saved_period": period, "kind": kind, **saved, "provenance": "measured", "warnings": issues}
 
 
 @router.post("/me/imports/{import_id}/reject")

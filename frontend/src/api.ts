@@ -91,13 +91,51 @@ export const transport = {
 };
 
 // ---- Email bill import (n8n) ----
-export interface ImportedBill { id: number; source: string; source_label: string; provider: string; period_start: string; period_end: string; kwh: number | null; amount_inr: number | null; issues: string[]; status: string; received_at: number }
+export interface ImportedBill { id: number; kind: "electricity" | "lpg" | "png"; unit: string; quantity: number | null; source: string; source_label: string; provider: string; period_start: string; period_end: string; kwh: number | null; amount_inr: number | null; issues: string[]; status: string; received_at: number }
 export const imports = {
   status: () => j<{ connected: boolean; created_at: number | null; last_used_at: number | null; pending: number; endpoint: string }>(fetch("/api/me/integrations")),
   createToken: () => j<{ token: string; note: string }>(post("/api/me/integrations/token", {})),
   revoke: () => j<{ revoked: boolean }>(fetch("/api/me/integrations/token", { method: "DELETE" })),
-  pending: () => j<{ imports: ImportedBill[] }>(fetch("/api/me/imports?status=pending")),
-  confirm: (id: number, b: { period_start: string; period_end: string; kwh: number; amount_inr: number | null; replace?: boolean }) =>
+  pending: (kind?: string) => j<{ imports: ImportedBill[] }>(fetch(`/api/me/imports?status=pending${kind ? `&kind=${kind}` : ""}`)),
+  confirm: (id: number, b: { period_start?: string | null; period_end: string; kwh?: number | null; quantity?: number | null; amount_inr: number | null; replace?: boolean }) =>
     j<{ saved_period: string }>(post(`/api/me/imports/${id}/confirm`, b)),
   reject: (id: number) => j<{ rejected: number }>(post(`/api/me/imports/${id}/reject`, {})),
+};
+
+// ---- Ported from carbon-app v1.10: PDF bill reader (→ review queue) and road distance ----
+export interface BillReading { source: "text" | "ocr"; status: "checked" | "review"; monthly_kwh: number; checks: { name: string; ok: boolean | null; detail: string }[]; warnings: string[];
+  fields: { kwh: number; amount_inr: number | null; tariff: string | null; period_start: string | null; period_end: string | null; period_days: number | null } }
+export const tools = {
+  billPdf: (file: File) => { const fd = new FormData(); fd.append("file", file); return j<{ status: string; id: number; reading: BillReading; message?: string }>(fetch("/api/me/bill/pdf", { method: "POST", body: fd })); },
+  routeDistance: (origin: string, destination: string) =>
+    j<{ provider: string; distance_km: number; basis: string; matched_origin: string | null; matched_destination: string | null }>(post("/api/me/route-distance", { origin, destination })),
+};
+
+// ---- Gas imports, demo portal, what-if → targets, coach, labs, dashboards ----
+export type BillKind = "electricity" | "lpg" | "png";
+export interface Coach { has_data: boolean; projection_kg: number; range_kg: [number, number]; trend_pct: number; months: { period: string; kg: number }[];
+  top_actions: { id: string; label: string; kg_year: number; kg_day: number; effort: string }[]; biggest: string | null; text: string; source: string; note: string; ai_available?: boolean }
+export interface TodaySwap { route_id: string; name: string; km: number; status: string; current_mode: string; kg: number; options: { mode: string; kg: number; saved_kg: number }[] }
+export interface Budget { predicted_kg: number; goal_kg: number; used_kg: number; remaining_kg: number; over_kg: number; pace_gap_kg: number; months_measured: string[]; goal_note: string }
+export interface CampusOverviewData { name: string; is_sample: boolean; year: number; budget: Budget; scopes: Record<string, number>; scope3_note: string;
+  heatmap: { rows: { name: string; kw: number[]; kg_per_hour: number[] }[]; hours: number[]; now_hour: number; now_minute: number; updated: string; weekday: string; note: string };
+  buildings: { name: string; kg: number }[]; summary: import("./types").Summary; kwh: number }
+export interface OrgOverviewData { name: string; is_sample: boolean; year: number; budget: Budget; scopes: Record<string, number>;
+  heatmap: { rows: { name: string; kg: number[] }[]; months: string[]; now_month: string; updated: string; note: string }; facilities: { name: string; kg: number }[] }
+export interface LabEquipment { id: string; label: string; watts: number; count: number; duty: number; measured?: boolean }
+export interface LabType { id: string; label: string; rooms: string[]; equipment: LabEquipment[] }
+export interface LabResult { rows: { id: string; label: string; kwh: number; kg: number }[]; equipment_kwh: number; ac_kwh: number; kwh: number; kg: number; ac_kg: number }
+
+export const hub = {
+  gasPdf: (file: File) => { const fd = new FormData(); fd.append("file", file); return j<{ status: string; id: number; reading: { kind: string; quantity: number | null; supplier: string; period_end: string } }>(fetch("/api/me/gas-bill/pdf", { method: "POST", body: fd })); },
+  portal: (kind: BillKind) => j<{ kind: string; simulated: boolean; note: string; provider: string; bills: { period_start: string; period_end: string; quantity: number; amount_inr: number }[] }>(fetch(`/api/me/portal/demo?kind=${kind}`)),
+  portalImport: (kind: BillKind, index: number) => j<{ status: string; id: number }>(post("/api/me/portal/demo/import", { kind, index })),
+  addTarget: (b: { day: string; key: string; label: string; category: string; est_kg: number }) => j<import("./types").Targets>(post("/api/me/targets/add", b)),
+  today: () => j<{ day: string; journeys: TodaySwap[]; note: string }>(fetch("/api/me/whatif/today")),
+  coach: (ai = true) => j<Coach>(fetch(`/api/me/coach?ai=${ai}`)),
+  campusOverview: () => j<CampusOverviewData>(fetch("/api/campus/overview")),
+  orgOverview: () => j<OrgOverviewData>(fetch("/api/org/overview")),
+  setGoal: (goal_kg: number | null) => j<{ goal_kg: number | null }>(put("/api/campus/goal", { goal_kg })),
+  labs: () => j<{ lab_types: LabType[]; ac_cop: { value: number; note: string }; note: string; campus_labs: { id: string; name: string }[] }>(fetch("/api/campus/labs")),
+  labsCompare: (baseline: unknown, scenario: unknown, signal?: AbortSignal) => j<{ baseline: LabResult; scenario: LabResult; saved_kg: number; saved_pct: number }>(post("/api/campus/labs/compare", { baseline, scenario }, signal)),
 };

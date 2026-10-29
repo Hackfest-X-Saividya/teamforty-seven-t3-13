@@ -58,8 +58,20 @@ def get_engine():
     return _engine
 
 
+# Columns added after a table first shipped. create_all() never alters an existing table, so add them here
+# (additive only; existing rows keep their data and get the default).
+ADDED_COLUMNS = {"importedbill": [("kind", "VARCHAR NOT NULL DEFAULT 'electricity'"), ("quantity", "FLOAT")]}
+
+
 def init_db() -> None:
-    SQLModel.metadata.create_all(get_engine())
+    eng = get_engine()
+    SQLModel.metadata.create_all(eng)
+    with eng.begin() as con:
+        for table, cols in ADDED_COLUMNS.items():
+            have = {r[1] for r in con.exec_driver_sql(f"PRAGMA table_info({table})")}
+            for name, ddl in cols:
+                if name not in have:
+                    con.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
 
 
 def session() -> Session:
@@ -189,6 +201,8 @@ class ImportedBill(SQLModel, table=True):
     kwh: Optional[float] = None
     amount_inr: Optional[float] = None
     issues_json: str = "[]"
+    kind: str = "electricity"         # electricity / lpg / png
+    quantity: Optional[float] = None  # gas only: kg of LPG or SCM of PNG
     status: str = "pending"           # pending / confirmed / rejected
     received_at: float
     decided_at: Optional[float] = None

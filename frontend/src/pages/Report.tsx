@@ -49,7 +49,7 @@ export default function Report() {
       </div>
 
       <header className="mt-8 border-b border-line pb-6">
-        <p className="text-xs uppercase tracking-[0.2em] text-muted">CampusLedger report · {today}</p>
+        <p className="text-xs uppercase tracking-[0.2em] text-muted">Carbon Aura report · {today}</p>
         <h1 className="mt-2 font-serif text-4xl">{c ? c.name : o ? o.name : "Report"}</h1>
         {c && <p className="mt-1 text-sm text-muted">{c.year_label}</p>}
         {(c || o) && r.is_sample && <p className="mt-3 rounded border border-warn/60 px-3 py-2 text-sm text-warn">SAMPLE DATA: made-up {c ? "campus and student" : "organisation"} for demonstration. Not real measurements.</p>}

@@ -95,3 +95,10 @@ Save the workflow. It is already marked **active** in the export; if not, toggle
 - **Gemini model**: the workflow calls `gemini-3.5-flash-lite`. CampusLedger doesn't depend on which model is used.
 - Optional, for cleaner JSON: add `generationConfig: { responseMimeType: "application/json" }` next to `contents` in the Gemini body. The Code node handles both forms.
 - Every imported number is something the person confirms. The AI extracts readings only, and CampusLedger's engine does all the emissions arithmetic.
+
+## Cooking gas (LPG and PNG) with a copy of the same workflow
+Duplicate the workflow and change three things:
+1. **Gmail Trigger query**: e.g. `has:attachment filename:pdf {subject:LPG subject:cylinder subject:Indane subject:"HP Gas" subject:Bharatgas subject:PNG subject:"GAIL Gas" subject:IGL subject:MGL}`.
+2. **Gemini prompt**: ask for `kind` ("lpg" or "png"), `provider`, `date` (LPG delivery date), `billing_period_start`, `billing_period_end` (PNG), `quantity` (kg for LPG, SCM for PNG) and `bill_amount`, nulls for missing values. In "Prepare for CampusLedger", pass those keys through instead of the electricity ones (keep `source_ref`).
+3. **Send to CampusLedger URL**: `<CampusLedger URL>/api/ingest/gas-bill`, same token.
+Gas bills then appear under Inputs → Cooking gas and on Home for review.

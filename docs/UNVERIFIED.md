@@ -28,7 +28,12 @@ Everything here is seeded as `quality: "unverified"` (or labelled "illustrative"
 | Sample routes and journeys (`sample_routes.json`) | 4 routes, distances, weekdays, 4 journey log entries, 5 days of targets | SAMPLE inputs | Made up for the demo, matching sample_personal.json. |
 | Sample transport (`sample_transport.json`) | campus: 3 routes (buses, km, trips, riders, seats, a 1,980 L fuel log, 3.8 km/L, 1.1 kWh/km), commute 2,400 people with mode shares and km; org: 1 contracted shuttle at 4.0 km/L | SAMPLE inputs | Made up for the demo. Fuel economy and kWh/km are user inputs in the app, not factors. |
 | Sample buildings | room → building names | SAMPLE labels | Made up. |
-| PNG (piped gas) | recorded in SCM, CO2 not calculated | missing factor | Needs a sourced per-SCM factor (or the bill's calorific value). |
+| PNG (`fuel_png`) | 1.9 kg CO2/SCM | unverified (team derivation from carbon-app v1.10) | CSIR-IIP PNG sample: 2.756 kg CO2/kg × 0.690 kg/m3; source not opened by us. IPCC 2006 natural-gas default gives 2.693 kg CO2/kg (≈ 1.86/SCM at the same density). |
+| Lab equipment (`lab_equipment.json`) | watts and duty shares for CS, mechanical, architecture, design and chemistry labs; AC COP 3.0 | placeholders | Not sourced; measure with a plug meter. |
+| Demo portal bills (`portal_demo.json`) | 3 electricity, 2 LPG, 2 PNG bills | SIMULATED | Made up and labelled; no real portal is connected. |
+| Gas import checks | LPG 1–50 kg per refill; PNG 1–500 SCM per bill | placeholders | Plausibility questions only. |
+| Campus heatmap windows | teaching rooms from 09:00 on weekdays, hostel from 18:00, all-year loads all day | assumed schedule | Replace with meter data. |
+| Default campus goal | 10% below the prediction | default | An administrator sets the real goal. |
 | Solar | not yet used | | |
 
 ## Resolved (team-approved 2026-10-28)

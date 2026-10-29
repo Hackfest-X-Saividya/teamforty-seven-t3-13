@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, useParams } from "react-router-dom";
-import { api, me } from "../../api";
+import { api, hub, imports, me, tools, type BillKind, type BillReading } from "../../api";
+import { ImportReview } from "../../components/ImportReview";
 import { ProvenanceBadge, QualityFlag } from "../../components/Badges";
 import { Icon } from "../../components/Icon";
 import { MODE_DEFAULT, legsText } from "../../components/RoutesToday";
@@ -46,6 +47,126 @@ function Panel({ title, kicker, children, aside }: { title: string; kicker: stri
   );
 }
 
+// ---------- PDF bill reader (ported from carbon-app v1.10) ----------
+function BillPdf({ onRead }: { onRead: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<{ reading: BillReading; status: string } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const pick = (f?: File) => {
+    if (!f) return;
+    setBusy(true); setErr(null); setRes(null);
+    tools.billPdf(f).then((r) => { setRes(r); onRead(); }).catch((e: Error) => setErr(e.message)).finally(() => setBusy(false));
+  };
+  return (
+    <div className="rounded-2xl border border-dashed border-line bg-panel-2/40 p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <label className={`${btnGhost} cursor-pointer`}>
+          <Icon name="file" size={16} /> {busy ? "Reading…" : "Upload a PDF bill"}
+          <input type="file" accept="application/pdf" className="sr-only" disabled={busy} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
+        <p className="text-xs text-muted">Read on the server without AI: units, dates and amount only, cross-checked against the meter readings. Names and account numbers are never read; the file is not kept.</p>
+      </div>
+      {err && <p role="alert" className="mt-3 text-sm text-warn">{err}</p>}
+      {res && (
+        <div role="status" className="mt-3 text-sm">
+          <p className="font-medium">{res.status === "duplicate" ? "Already read this file." : `Read ${res.reading.fields.kwh} kWh${res.reading.status === "checked" ? " · meter readings match ✓" : ""}. Check it below, then confirm.`}</p>
+          <ul className="mt-1 space-y-0.5 text-xs text-muted">{res.reading.checks.map((c) => <li key={c.name}>{c.ok === true ? "✓" : c.ok === false ? "✗" : "–"} {c.name}: {c.detail}</li>)}</ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- four ways to bring a bill in ----------
+type Src = "gmail" | "pdf" | "portal" | "manual";
+const SRC: { id: Src; title: string; icon: string; blurb: string }[] = [
+  { id: "gmail", title: "Gmail auto-sync", icon: "scan", blurb: "Bills in your inbox are read for you" },
+  { id: "pdf", title: "Bill PDF", icon: "file", blurb: "Upload the e-bill you downloaded" },
+  { id: "portal", title: "Official portal", icon: "building", blurb: "Fetch bills from the provider's site" },
+  { id: "manual", title: "Type it in", icon: "inputs", blurb: "From the paper bill or meter" },
+];
+
+function SourceCards({ value, onChange, status }: { value: Src; onChange: (s: Src) => void; status: Partial<Record<Src, string>> }) {
+  return (
+    <div role="radiogroup" aria-label="How to add it" className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      {SRC.map((s) => {
+        const on = s.id === value;
+        return (
+          <button key={s.id} role="radio" aria-checked={on} onClick={() => onChange(s.id)}
+            className={`group relative flex flex-col items-start gap-2 rounded-2xl border p-3.5 text-left transition-all duration-300 ${on ? "border-accent bg-accent-soft shadow-[var(--shadow-soft)]" : "border-line bg-panel hover:-translate-y-0.5 hover:border-accent/50"}`}>
+            <span className={`grid h-9 w-9 place-items-center rounded-xl transition ${on ? "bg-accent text-ink" : "bg-panel-2 text-muted group-hover:text-accent"}`}><Icon name={s.icon} size={17} /></span>
+            <span className="text-sm font-medium leading-tight">{s.title}</span>
+            <span className="text-[11.5px] leading-snug text-muted">{s.blurb}</span>
+            {status[s.id] && <span className="mt-auto rounded-full bg-panel-2 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">{status[s.id]}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function GmailSource({ what }: { what: "electricity" | "gas" }) {
+  const [st, setSt] = useState<{ connected: boolean; last_used_at: number | null; pending: number } | null>(null);
+  useEffect(() => { imports.status().then(setSt).catch(() => undefined); }, []);
+  return (
+    <div className="rounded-2xl bg-panel-2/50 p-4 text-sm">
+      <p className="font-medium">{st?.connected ? "Connected" : "Not connected yet"}{st?.connected && st.last_used_at ? ` · last bill ${new Date(st.last_used_at * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}` : ""}</p>
+      <p className="mt-1 text-muted">
+        {what === "electricity"
+          ? "An n8n workflow watches your Gmail for PDFs with \"bill\", \"electricity\" or \"utility\" (e.g. BESCOM) in the subject, reads the units, dates and amount, and sends them here."
+          : "The same n8n workflow, copied for gas, watches for LPG refill invoices (Indane, HP Gas, Bharatgas) and PNG bills (GAIL Gas, IGL, MGL) and sends the quantity and date here."}
+        {" "}Every bill waits below for you to check, and the footprint is calculated by Carbon Aura's engine, not the AI.
+      </p>
+      <p className="mt-2 text-xs text-muted">Setup: create a token in <Link to="/settings" className="text-accent underline">Settings</Link>, then follow docs/N8N_EMAIL_IMPORT.md{what === "gas" ? " (gas: post to /api/ingest/gas-bill)" : ""}.</p>
+    </div>
+  );
+}
+
+function PortalSource({ kinds, onImported }: { kinds: BillKind[]; onImported: () => void }) {
+  const [kind, setKind] = useState<BillKind>(kinds[0]);
+  const [d, setD] = useState<Awaited<ReturnType<typeof hub.portal>> | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => { setD(null); hub.portal(kind).then(setD).catch(() => undefined); }, [kind]);
+  const unit = kind === "electricity" ? "kWh" : kind === "lpg" ? "kg" : "SCM";
+  return (
+    <div className="rounded-2xl bg-panel-2/50 p-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-medium">{d?.provider ?? "Provider portal"}</p>
+        {kinds.length > 1 && <div className="flex gap-1">{kinds.map((k) => (
+          <button key={k} onClick={() => setKind(k)} className={`rounded-full px-3 py-1 text-xs ${k === kind ? "bg-cta text-cta-ink" : "bg-panel text-muted ring-1 ring-line"}`}>{k === "lpg" ? "LPG" : "PNG"}</button>))}</div>}
+      </div>
+      <p className="mt-1 rounded-xl bg-warn/10 px-3 py-2 text-xs text-warn">Demo: these bills are simulated. A real portal connection isn't built: Indian utilities offer no public bill API, and Carbon Aura never asks for your portal password. Download the e-bill and use "Bill PDF" instead.</p>
+      <ul className="mt-3 divide-y divide-line">{d?.bills.map((b, i) => (
+        <li key={b.period_end} className="flex flex-wrap items-center justify-between gap-2 py-2">
+          <span>{b.period_start ? `${b.period_start} → ` : "Delivered "}{b.period_end}</span>
+          <span className="tabular-nums">{b.quantity} {unit} · ₹{b.amount_inr}</span>
+          <button className="text-xs text-accent underline" onClick={() => hub.portalImport(kind, i).then((r) => { setMsg(r.status === "duplicate" ? "Already imported." : "Added below for you to check."); onImported(); })}>Import</button>
+        </li>))}</ul>
+      {msg && <p role="status" className="mt-2 text-xs text-accent">{msg}</p>}
+    </div>
+  );
+}
+
+function GasPdf({ onRead }: { onRead: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok?: string; err?: string }>({});
+  return (
+    <div className="rounded-2xl border border-dashed border-line bg-panel-2/40 p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <label className={`${btnGhost} cursor-pointer`}><Icon name="file" size={16} /> {busy ? "Reading…" : "Upload an LPG invoice or PNG bill"}
+          <input type="file" accept="application/pdf" className="sr-only" disabled={busy} onChange={(e) => {
+            const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+            setBusy(true); setMsg({});
+            hub.gasPdf(f).then((r) => { setMsg({ ok: r.status === "duplicate" ? "Already read this file." : `Read ${r.reading.quantity ?? "?"} ${r.reading.kind === "lpg" ? "kg LPG" : "SCM PNG"}${r.reading.supplier ? ` from ${r.reading.supplier}` : ""}. Check it below.` }); onRead(); })
+              .catch((x: Error) => setMsg({ err: x.message })).finally(() => setBusy(false));
+          }} /></label>
+        <p className="text-xs text-muted">No AI: the quantity, date and amount are read from the PDF's text (OCR for scans). New reader, not yet tested on real gas bills, so check every field.</p>
+      </div>
+      <div className="mt-2"><Msg m={msg} /></div>
+    </div>
+  );
+}
+
 // ---------- electricity ----------
 function Electricity({ data, reload }: { data: InputsResponse; reload: () => void }) {
   const [period, setPeriod] = useState(thisMonth());
@@ -60,8 +181,18 @@ function Electricity({ data, reload }: { data: InputsResponse; reload: () => voi
       .catch((e: Error) => setM({ err: e.message, confirm: e.message.includes("Replace") }));
   };
   const rows = data.months.filter((x) => x.inputs.electricity).slice(0, 6);
+  const [reviewKey, setReviewKey] = useState(0);
+  const [src, setSrc] = useState<Src>("gmail");
+  const [gmail, setGmail] = useState(false);
+  useEffect(() => { imports.status().then((s) => setGmail(s.connected)).catch(() => undefined); }, []);
   return (
     <Panel kicker="Inputs" title="Electricity" aside="Units (kWh) from your bill or meter. The amount in ₹ is kept for context only; it never changes the CO₂ maths.">
+      <SourceCards value={src} onChange={setSrc} status={{ gmail: gmail ? "connected" : "set up", pdf: "no AI", portal: "demo" }} />
+      <div className="mt-5">
+      {src === "gmail" && <GmailSource what="electricity" />}
+      {src === "pdf" && <BillPdf onRead={() => setReviewKey((k) => k + 1)} />}
+      {src === "portal" && <PortalSource kinds={["electricity"]} onImported={() => setReviewKey((k) => k + 1)} />}
+      {src === "manual" && (<>
       <div className="grid gap-4 sm:grid-cols-2">
         <div><label className={label} htmlFor="e-p">Bill month</label><input id="e-p" type="month" className={field} value={period} onChange={(e) => setPeriod(e.target.value)} /></div>
         <div><label className={label} htmlFor="e-k">Units used (kWh)</label><input id="e-k" type="number" min={0} inputMode="decimal" className={field} value={kwh} onChange={(e) => setKwh(e.target.value)} /></div>
@@ -71,10 +202,13 @@ function Electricity({ data, reload }: { data: InputsResponse; reload: () => voi
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <button className={btnPrimary} disabled={!kwh || Number(kwh) < 0} onClick={() => submit(false)}>Save reading</button>
         {m.confirm && <button className={btnGhost} onClick={() => submit(true)}>Yes, replace it</button>}
-        <Link to="/bill" className={btnGhost}><Icon name="scan" size={16} /> Scan a bill photo</Link>
+        <Link to="/bill" className={btnGhost}><Icon name="scan" size={16} /> Scan a photo (AI)</Link>
       </div>
       <div className="mt-3"><Msg m={m} /></div>
-      <p className="mt-2 text-xs text-muted">Bill scan is optional and needs the AI feature switched on by the team; the photo is discarded after reading and you confirm every field.</p>
+      <p className="mt-2 text-xs text-muted">Photo scan is optional and needs the AI feature switched on by the team; the photo is discarded after reading and you confirm every field.</p>
+      </>)}
+      </div>
+      <ImportReview key={reviewKey} onSaved={reload} kinds={["electricity"]} compact />
       {rows.length > 0 && (
         <table className="mt-6 w-full text-sm">
           <thead><tr className="text-left text-xs text-muted"><th className="py-1 font-normal">Month</th><th className="font-normal">kWh</th><th className="font-normal">Source</th><th /></tr></thead>
@@ -102,12 +236,22 @@ function Gas({ data, reload }: { data: InputsResponse; reload: () => void }) {
   const [scm, setScm] = useState("");
   const [m1, setM1] = useState<{ ok?: string; err?: string }>({});
   const [m2, setM2] = useState<{ ok?: string; err?: string; confirm?: boolean }>({});
+  const [reviewKey, setReviewKey] = useState(0);
+  const [src, setSrc] = useState<Src>("gmail");
+  const [gmail, setGmail] = useState(false);
+  useEffect(() => { imports.status().then((s) => setGmail(s.connected)).catch(() => undefined); }, []);
   const refills = data.months.flatMap((r) => r.inputs.fuels.filter((f) => f.factor_id === "fuel_lpg").map((f) => ({ ...f, period: r.period, sample: r.is_sample })));
   const savePng = (replace = false) => me.addPng({ period, scm: Number(scm), provenance: "measured", replace })
     .then(() => { setM2({ ok: `Saved ${scm} SCM for ${monthLabel(period)}.` }); setScm(""); reload(); })
     .catch((e: Error) => setM2({ err: e.message, confirm: e.message.includes("Replace") }));
   return (
-    <Panel kicker="Inputs" title="Cooking gas">
+    <Panel kicker="Inputs" title="Cooking gas" aside="LPG refills (kg) and piped gas bills (SCM). Both are bought online now, so the same four ways work.">
+      <SourceCards value={src} onChange={setSrc} status={{ gmail: gmail ? "connected" : "set up", pdf: "beta", portal: "demo" }} />
+      <div className="mt-5">
+      {src === "gmail" && <GmailSource what="gas" />}
+      {src === "pdf" && <GasPdf onRead={() => setReviewKey((k) => k + 1)} />}
+      {src === "portal" && <PortalSource kinds={["lpg", "png"]} onImported={() => setReviewKey((k) => k + 1)} />}
+      {src === "manual" && (<>
       <h3 className="font-medium">LPG refill</h3>
       <p className="mt-1 text-sm text-muted">Enter the net kg on the receipt. A refill is counted in the month you bought it; the same date twice is refused.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
@@ -142,6 +286,9 @@ function Gas({ data, reload }: { data: InputsResponse; reload: () => void }) {
         <Msg m={m2} />
       </div>
       {data.png.length > 0 && <p className="mt-3 text-sm text-muted">Recorded: {data.png.map((p) => `${monthLabel(p.period)} ${p.scm} SCM`).join(" · ")}</p>}
+      </>)}
+      </div>
+      <ImportReview key={reviewKey} onSaved={reload} kinds={["lpg", "png"]} compact />
     </Panel>
   );
 }
@@ -194,6 +341,28 @@ function LegRow({ leg, factors, onChange, onRemove }: { leg: Leg; factors: Facto
   );
 }
 
+function RouteDistance({ from, to, onUse }: { from: string; to: string; onUse: (km: number) => void }) {
+  const [r, setR] = useState<{ km: number; note: string } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const find = () => {
+    setBusy(true); setErr(null); setR(null);
+    tools.routeDistance(from, to).then((x) => setR({ km: x.distance_km, note: [x.matched_origin, x.matched_destination].filter(Boolean).join(" → ") }))
+      .catch((e: Error) => setErr(e.message)).finally(() => setBusy(false));
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-panel-2/60 px-3 py-2.5 text-sm">
+      <button type="button" className={btnGhost} disabled={busy || from.trim().length < 2 || to.trim().length < 2} onClick={find}>
+        <Icon name="route" size={15} /> {busy ? "Looking up…" : "Find road distance"}</button>
+      {r ? <span className="flex flex-wrap items-center gap-2"><span><strong className="tabular-nums">{r.km} km</strong> by road</span>
+          <button type="button" className="text-accent underline" onClick={() => onUse(r.km)}>Use for the main leg</button>
+          {r.note && <span className="w-full text-xs text-muted">Matched: {r.note}</span>}</span>
+        : err ? <span className="text-warn">{err}</span>
+          : <span className="text-xs text-muted">Uses OpenStreetMap with the two places you typed (driving distance; you still pick the mode).</span>}
+    </div>
+  );
+}
+
 function RouteForm({ r, factors, onSave, onCancel }: { r: Route; factors: Factor[]; onSave: (r: Route) => void; onCancel: () => void }) {
   const [x, setX] = useState<Route>(r);
   const [exc, setExc] = useState("");
@@ -207,6 +376,10 @@ function RouteForm({ r, factors, onSave, onCancel }: { r: Route; factors: Factor
         <div><label className={label} htmlFor="r-o">From</label><input id="r-o" className={field} value={x.origin ?? ""} onChange={(e) => setX({ ...x, origin: e.target.value, name: x.name || `${e.target.value} → ${x.destination ?? ""}` })} /></div>
         <div><label className={label} htmlFor="r-d">To</label><input id="r-d" className={field} value={x.destination ?? ""} onChange={(e) => setX({ ...x, destination: e.target.value })} /></div>
       </div>
+      <RouteDistance from={x.origin ?? ""} to={x.destination ?? ""} onUse={(km) => {
+        const i = Math.max(0, x.outbound.findIndex((l) => l.mode !== "walk" && l.mode !== "cycle"));
+        setLeg("outbound", i, { ...x.outbound[i], km });
+      }} />
       <div>
         <p className={label}>Outbound legs (mode · vehicle · km · people sharing)</p>
         <div className="space-y-2">

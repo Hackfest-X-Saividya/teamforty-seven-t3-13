@@ -1,4 +1,5 @@
 """FastAPI entry point. Serves the JSON API under /api and the built React app everywhere else."""
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -7,11 +8,27 @@ from fastapi.responses import FileResponse
 
 from app.ai import api as ai_api
 from app import auth
-from app.api import campus, demo, factors, ingest, me, org, personal, report, stage2, transport
+from app.api import campus, dashboards, demo, factors, ingest, me, org, personal, report, stage2, tools, transport
 from app.data.seed import seed_all
 from app.db import init_db
 
 DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+
+def load_dotenv() -> None:
+    """Read KEY=value lines from .env (repo root, then backend/). Real environment variables win. Values are never logged."""
+    for f in (Path(__file__).resolve().parents[2] / ".env", Path(__file__).resolve().parents[1] / ".env"):
+        if f.is_file():
+            for line in f.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    k, v = line.split("=", 1)
+                    v = v.strip().strip('"').strip("'")
+                    if v:
+                        os.environ.setdefault(k.strip(), v)
+
+
+load_dotenv()
 
 
 
@@ -22,10 +39,11 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="CampusLedger", lifespan=lifespan)
+app = FastAPI(title="Carbon Aura", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(factors.router)
 app.include_router(me.router)
+app.include_router(tools.router)    # PDF bill reader + route distance (from carbon-app v1.10)
 app.include_router(ingest.router)   # email bill import (n8n), review before it counts
 app.include_router(transport.router)
 app.include_router(personal.router)
@@ -33,6 +51,7 @@ app.include_router(stage2.router)
 app.include_router(campus.router)
 app.include_router(report.router)
 app.include_router(demo.router)
+app.include_router(dashboards.router)   # before org/campus so /api/org/overview is not taken by a path parameter
 app.include_router(org.router)
 app.include_router(ai_api.router)   # stage 7; LLM calls only when AI_ENABLED=1
 

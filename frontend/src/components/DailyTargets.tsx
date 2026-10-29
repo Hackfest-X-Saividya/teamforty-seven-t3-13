@@ -34,7 +34,7 @@ export function DailyTargets({ day, onPoints }: { day: string; onPoints?: (t: Ta
   const toggle = (id: number, done: boolean) => {
     me.complete(id, done).then((x) => {
       setT(x); onPoints?.(x);
-      if ((x.points_delta ?? 0) > 0) { setPop({ id, n: x.points_delta! }); setTimeout(() => setPop(null), 1400); }
+      if ((x.points_delta ?? 0) > 0) { setPop({ id, n: x.points_delta! }); setTimeout(() => setPop(null), 1400); window.dispatchEvent(new Event("cl:points")); }
     }).catch((e: Error) => setErr(e.message));
   };
 

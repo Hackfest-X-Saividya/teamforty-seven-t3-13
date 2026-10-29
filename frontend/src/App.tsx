@@ -8,7 +8,7 @@ import Login from "./pages/Login";
 // Each page is its own chunk, so the first screen loads less JavaScript.
 const Home = lazy(() => import("./pages/personal/Home"));
 const Inputs = lazy(() => import("./pages/personal/Inputs"));
-const Simulate = lazy(() => import("./pages/personal/Simulate"));
+const WhatIf = lazy(() => import("./pages/personal/WhatIf"));
 const GardenPage = lazy(() => import("./pages/personal/GardenPage"));
 const Insights = lazy(() => import("./pages/personal/Insights"));
 const Settings = lazy(() => import("./pages/Settings"));
@@ -24,6 +24,7 @@ const OrgFacility = lazy(() => import("./pages/org/OrgFacility"));
 const OrgCompare = lazy(() => import("./pages/org/OrgCompare"));
 const BillScan = lazy(() => import("./pages/BillScan"));
 const IotPlanner = lazy(() => import("./pages/IotPlanner"));
+const Labs = lazy(() => import("./pages/campus/Labs"));
 const JoinInstitution = lazy(() => import("./pages/JoinInstitution"));
 
 function Member({ kind, children }: { kind: "campus" | "organization"; children: React.ReactNode }) {
@@ -45,7 +46,8 @@ function Signed() {
             <Route path="/" element={<Home />} />
             <Route path="/inputs" element={<Inputs />} />
             <Route path="/inputs/:section" element={<Inputs />} />
-            <Route path="/simulate" element={<Simulate />} />
+            <Route path="/simulate" element={<WhatIf />} />
+            <Route path="/simulate/:tab" element={<WhatIf />} />
             <Route path="/garden" element={<GardenPage />} />
             <Route path="/insights" element={<Insights />} />
             <Route path="/insights/:tab" element={<Insights />} />
@@ -58,6 +60,7 @@ function Signed() {
             <Route path="/campus/transport" element={<Member kind="campus"><TransportPage kind="campus" /></Member>} />
             <Route path="/campus/simulator" element={<Member kind="campus"><Simulator /></Member>} />
             <Route path="/campus/plan" element={<Member kind="campus"><Plan /></Member>} />
+            <Route path="/campus/labs" element={<Member kind="campus"><Labs /></Member>} />
             <Route path="/campus/iot" element={<Member kind="campus"><IotPlanner /></Member>} />
             <Route path="/campus/report" element={<Member kind="campus"><Report /></Member>} />
             <Route path="/campus/settings" element={<Settings mode="campus" />} />

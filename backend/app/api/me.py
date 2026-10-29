@@ -40,10 +40,6 @@ def _log(s, pid: int) -> list[LogEntry]:
                      legs=[Leg.model_validate(x) for x in json.loads(r.legs_json or "[]")] or None) for r in rows]
 
 
-def _png(s, pid: int) -> dict[str, float]:
-    return {r.period: r.scm for r in s.exec(select(PngReading).where(PngReading.profile_id == pid)).all()}
-
-
 def _habits() -> dict:
     return json.loads(HABITS.read_text(encoding="utf-8"))
 
@@ -59,13 +55,13 @@ def dashboard(view: View = "daily", day: Optional[date] = None, who: Principal =
     day = _today(day)
     factors = load_factors()
     with session() as s:
-        recs, book, log, png = _records(s, who.profile_id), _book(s, who.profile_id), _log(s, who.profile_id), _png(s, who.profile_id)
+        recs, book, log = _records(s, who.profile_id), _book(s, who.profile_id), _log(s, who.profile_id)
     w = window(view, day)
-    cur = personal_window(w, recs, book, log, factors, png)
+    cur = personal_window(w, recs, book, log, factors)
     trend, pw = [], w
     for _ in range(6):   # the six windows before this one, oldest first, for small trend lines
         pw = previous(pw)
-        r = personal_window(pw, recs, book, log, factors, png)
+        r = personal_window(pw, recs, book, log, factors)
         trend.insert(0, {"label": pw.label, "start": pw.start, "total_kg": r.total_kg,
                          "by_category": {c.key: c.kg for c in r.categories}})
     prev = trend[-1]
@@ -179,7 +175,7 @@ def get_inputs(who: Principal = Depends(current_user)) -> dict:
                                                               "source": l.factor.source_name, "url": l.factor.source_url}
                                                              for l in fp.lines]})
     return {"months": months, "png": [{"period": p.period, "scm": p.scm, "provenance": p.provenance} for p in png],
-            "png_note": "PNG is recorded but its CO2 is not calculated yet: no sourced per-SCM factor is in the factor table."}
+            "png_note": "PNG uses 1.9 kg CO2 per SCM (the unit on PNG bills). That factor is flagged unverified until its source is checked; an IPCC cross-check gives about 1.86."}
 
 
 class ElectricityIn(BaseModel):
@@ -240,6 +236,10 @@ def add_png(b: PngIn, who: Principal = Depends(current_user)) -> dict:
         row.scm, row.provenance = b.scm, b.provenance
         s.add(row)
         s.commit()
+        # Also a fuel line in the month's record, so the footprint, history, what-if and reports include it.
+        def m(i: PersonalInputs):
+            i.fuels = [f for f in i.fuels if f.id != "png"] + [FuelInput(id="png", factor_id="fuel_png", quantity=b.scm, provenance=b.provenance)]
+        _upsert_month(s, who.profile_id, b.period, m)
     return {"saved": b.period}
 
 
@@ -271,6 +271,8 @@ def remove_input(b: RemoveIn, who: Principal = Depends(current_user)) -> dict:
             for row in s.exec(select(PngReading).where(PngReading.profile_id == who.profile_id, PngReading.period == b.period)):
                 s.delete(row)
             s.commit()
+            if b.period in _records(s, who.profile_id):
+                _upsert_month(s, who.profile_id, b.period, lambda i: setattr(i, "fuels", [f for f in i.fuels if f.id != "png"]))
             return {"removed": "png"}
         if b.period not in _records(s, who.profile_id):
             raise HTTPException(status_code=404, detail="no record for that month")
@@ -469,3 +471,115 @@ def whatif(q: WhatIf, who: Principal = Depends(current_user)) -> dict:
             "Changes to electricity, gas and waste are your own what-if percentages, not measured savings.",
         ],
     }
+
+
+# ---------- what-if → target, today's journey swaps, coach ----------
+
+class AddTarget(BaseModel):
+    day: date
+    key: str = Field(min_length=1, max_length=120)
+    label: str = Field(min_length=3, max_length=160)
+    category: Literal["travel", "electricity", "cooking_gas", "waste"]
+    est_kg: float = Field(ge=0, le=1000)
+
+
+@router.post("/targets/add")
+def add_target(b: AddTarget, who: Principal = Depends(current_user)) -> dict:
+    """Turn a what-if (today's swap, a ranked action) into one of today's targets. Same points rules as the rest."""
+    if b.day != date.today():
+        raise HTTPException(status_code=422, detail="Targets can be added for today only.")
+    mx = _habits()["rules"]["max_targets"]
+    with session() as s:
+        rows = _day_rows(s, who.profile_id, b.day)
+        if any(r.target_key == b.key for r in rows):
+            raise HTTPException(status_code=409, detail="That is already one of today's targets.")
+        if len(rows) >= mx:
+            raise HTTPException(status_code=409, detail=f"You already have {mx} targets today. Finish or change one first.")
+        s.add(DailyTarget(profile_id=who.profile_id, day=b.day.isoformat(), target_key=b.key, habit_id="whatif",
+                          label=b.label, category=b.category, est_kg=b.est_kg))
+        s.commit()
+        return _targets_view(s, who, b.day)
+
+
+@router.get("/whatif/today")
+def whatif_today(day: Optional[date] = None, who: Principal = Depends(current_user)) -> dict:
+    """Today's scheduled journeys, each with the engine's figure for every other way of making the same trip."""
+    from app.engine.rewards import _route_journey_kg
+    day = _today(day)
+    factors = load_factors()
+    with session() as s:
+        book, log = _book(s, who.profile_id), _log(s, who.profile_id)
+    modes = {"walk": None, "cycle": None, "bus": "bus_intracity", "metro": "metro_india", "auto": "auto_cng",
+             "two_wheeler": "twowheeler_motorcycle_lt125", "cab": "car_petrol_hatchback_lt1400", "car": "car_petrol_hatchback_lt1400"}
+    out = []
+    routes = {r.id: r for r in book.routes}
+    for j in journeys_between(book, day, day, log, factors):
+        if j.status in ("exception", "not_taken"):
+            continue
+        r = routes[j.route_id]
+        km = sum(l.km for l in r.outbound)
+        current = "+".join(sorted({l.mode for l in r.outbound if l.mode not in ("walk", "cycle")})) or "walk"
+        options = []
+        for mode, fid in modes.items():
+            kgv = _route_journey_kg(book, r.id, day, [Leg(mode=mode, factor_id=fid, km=km)], factors)
+            options.append({"mode": mode, "kg": kgv, "saved_kg": j.kg - kgv})
+        out.append({"route_id": r.id, "name": r.name, "km": km, "status": j.status, "current_mode": current, "kg": j.kg,
+                    "options": sorted(options, key=lambda o: o["kg"])})
+    return {"day": day, "journeys": out,
+            "note": "Same distance each way, there and back, recomputed by the engine. Walking and cycling burn no fuel. "
+                    "Factors use a typical vehicle class per mode."}
+
+
+_COACH_CACHE: dict[str, tuple[str, str]] = {}    # facts → (AI text, provider); the same facts never pay twice
+
+
+@router.get("/coach")
+def coach(ai: bool = True, who: Principal = Depends(current_user)) -> dict:
+    """Projection + what would help most. The numbers come from the engine; an LLM (if AI_ENABLED) only phrases them,
+    and its answer is rejected if it states any number that is not in the facts it was given."""
+    from app.ai.config import ai_enabled
+    from app.ai.explain import _numbers
+    from app.ai.providers import AllProvidersFailed, generate
+    from app.engine.actions import Prices, rank_actions
+    factors = load_factors()
+    with session() as s:
+        recs = _records(s, who.profile_id)
+    if not recs:
+        return {"has_data": False}
+    months = sorted(recs)[-6:]
+    totals = [personal_footprint(recs[m], factors).all.total_kg for m in months]
+    last3 = totals[-3:]
+    proj = sum(last3) / len(last3)
+    trend = (totals[-1] - totals[0]) / totals[0] if len(totals) > 1 and totals[0] else 0.0
+    latest = personal_footprint(recs[months[-1]], factors).all
+    lib, prices = load_actions()
+    ranked = rank_actions(recs[months[-1]], list(lib), Prices(tariff_inr_per_kwh=prices["tariff_inr_per_kwh"]["value"],
+                                                               lpg_inr_per_kg=prices["lpg_inr_per_kg"]["value"]), factors)[:3]
+    top = [{"id": a.id, "label": a.label, "kg_year": round(a.co2_saved_kg_year, 1), "kg_day": round(a.co2_saved_kg_year / 365, 2),
+            "effort": a.effort} for a in ranked]
+    biggest = latest.biggest_source.category if latest.biggest_source else None
+    facts = (f"Projected next month: {proj:.1f} kg (average of the last {len(last3)} months; range {min(last3):.1f} to {max(last3):.1f} kg). "
+             f"Change over the last {len(totals)} months: {trend * 100:.0f}%. Biggest source: {biggest}. "
+             + " ".join(f"Action {i + 1}: {a['label']}, saves {a['kg_year']} kg a year ({a['effort']} effort)." for i, a in enumerate(top)))
+    template = (f"Next month looks like about {proj:.1f} kg if things stay as they are. "
+                + (f"The quickest win is '{top[0]['label']}' ({top[0]['kg_year']} kg a year)." if top else ""))
+    text, source = template, "template"
+    if ai and ai_enabled() and facts in _COACH_CACHE:
+        text, source = _COACH_CACHE[facts]
+    elif ai and ai_enabled():
+        prompt = ("You are a friendly carbon coach for an Indian student. Using ONLY these facts, write 2-3 short sentences: "
+                  "where next month is heading and which one or two actions would help most and why. Do not add any number "
+                  "that is not in the facts. Facts: " + facts)
+        try:
+            answer, provider = generate(prompt)
+            stray = _numbers(answer) - _numbers(facts)
+            if not stray:
+                text, source = answer.strip(), provider
+                _COACH_CACHE[facts] = (text, source)
+        except AllProvidersFailed:
+            pass
+    return {"has_data": True, "projection_kg": proj, "range_kg": [min(last3), max(last3)], "trend_pct": trend,
+            "months": [{"period": m, "kg": t} for m, t in zip(months, totals)], "top_actions": top, "biggest": biggest,
+            "text": text, "source": source, "ai_available": ai_enabled(),
+            "note": "Projection = average of your last 3 months (statistics, not AI). Actions are ranked by the engine; "
+                    + ("the wording is AI-written and checked against the engine's numbers." if source != "template" else "AI phrasing is off, so this is a plain summary.")}

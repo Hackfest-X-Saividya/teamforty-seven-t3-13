@@ -36,7 +36,7 @@ export function RequestInstitution({ kind, onDone }: { kind: "campus" | "organiz
   return (
     <form onSubmit={send} className="space-y-3 rounded-xl border border-dashed border-line p-4">
       <p className="text-sm text-muted">
-        Your {kind === "campus" ? "campus" : "organisation"} is not registered with CampusLedger yet, so no one can join it.
+        Your {kind === "campus" ? "campus" : "organisation"} is not registered with Carbon Aura yet, so no one can join it.
         An administrator can request registration below; we set up its email domain and access codes before anyone gets in.
       </p>
       <div><label className={label} htmlFor="rq-name">{kind === "campus" ? "Campus name" : "Organisation name"}</label>
@@ -97,10 +97,11 @@ export default function Login() {
           <Logo light />
           <div className="max-w-md">
             <p className="text-[12px] uppercase tracking-[0.3em] text-[#d4b67a]">Carbon intelligence</p>
-            <h1 className="mt-4 font-serif text-5xl leading-[1.08] text-[#f6f0e1]">Know your footprint.<br />Grow something better.</h1>
+            <h1 className="mt-4 font-serif text-5xl leading-[1.08] text-[#f6f0e1]">Your footprint has an aura.<br /><span className="italic text-[#e6cf9c]">Make it calmer.</span></h1>
             <p className="mt-5 text-[15px] leading-relaxed text-[#c5d2c3]">
-              Every number comes from a deterministic engine using sourced Indian emission factors, with its formula,
-              source and range one tap away. Nothing is estimated by an AI model.
+              Bills from your inbox or a PDF, routes you take every week, and small daily habits become one honest number.
+              Every figure comes from a deterministic engine using sourced Indian emission factors, with its formula,
+              source and range one tap away. No AI model ever invents an emissions number.
             </p>
           </div>
           <p className="text-xs text-[#93a693]">No GPS, no bank linking. Institutions are visible only to their verified members.</p>
@@ -165,7 +166,7 @@ export default function Login() {
                 {busy ? "Checking…" : isNew ? "Create account" : "Sign in"}
               </button>
               <p className="text-center text-sm text-muted">
-                {isNew ? "Already have an account?" : "New to CampusLedger?"}{" "}
+                {isNew ? "Already have an account?" : "New to Carbon Aura?"}{" "}
                 <button type="button" onClick={() => { setIsNew(!isNew); setErr(null); }} className="font-medium text-accent underline-offset-4 hover:underline">
                   {isNew ? "Sign in" : "Create an account"}
                 </button>

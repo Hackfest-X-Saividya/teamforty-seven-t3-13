@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { hub, type OrgOverviewData } from "../../api";
+import { BudgetCard, Heatmap, ScopePillar, VBars } from "../../components/dash";
+import { monthLabel } from "../../format";
 import { Link } from "react-router-dom";
 import { kg, pct } from "../../format";
 import { SampleBanner } from "../../components/Badges";
@@ -17,7 +20,10 @@ export default function OrgOverview() {
   const [fp, setFp] = useState<OrgFootprint | null>(null);
   const [t, setT] = useState<TargetResp | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [ov, setOv] = useState<OrgOverviewData | null>(null);
+  const refresh = useCallback(() => { hub.orgOverview().then(setOv).catch(() => undefined); }, []);
   useEffect(() => {
+    refresh();
     Promise.all([getJSON<OrgInfo>("/api/org"), getJSON<OrgFootprint>("/api/org/footprint"), getJSON<TargetResp>("/api/org/target")])
       .then(([i, f, tt]) => { setInfo(i); setFp(f); setT(tt); }).catch((e: Error) => setErr(e.message));
   }, []);
@@ -30,9 +36,20 @@ export default function OrgOverview() {
   return (
     <>
       {info.is_sample && <SampleBanner edited={false} what="organisation" />}
-      <main className="mx-auto max-w-5xl px-4 pb-24">
+      <main className="px-4 pb-24 sm:px-8">
         <PageHeader kicker="Organization mode" title={info.name}>{fp.period.label} · {info.facilities.length} facilities · <Link to="/org/compare" className="text-accent underline">compare two facilities</Link></PageHeader>
         <Caveat text={fp.caveat} />
+
+        {ov && (<>
+          <div className="mt-6"><BudgetCard b={ov.budget} year={ov.year} /></div>
+          <div className="mt-5 grid gap-5 lg:grid-cols-[17rem_1fr]">
+            <ScopePillar total={s.total_kg} low={s.low} high={s.high} scopes={ov.scopes} label={`Last ${fp.months} months`} />
+            <Heatmap title="CO₂e by facility, month by month" unit="kg CO₂e" note={ov.heatmap.note} updated={ov.heatmap.updated} onTick={refresh}
+              rows={ov.heatmap.rows.map((r) => ({ name: r.name, values: r.kg }))} cols={ov.heatmap.months.map((m) => monthLabel(m).split(" ")[0])}
+              now={ov.heatmap.months.indexOf(ov.heatmap.now_month)} />
+          </div>
+          <div className="mt-5"><VBars kicker="Facilities" title="CO₂e by facility" data={ov.facilities} /></div>
+        </>)}
 
         <section className="mt-6 grid gap-4 md:grid-cols-3">
           <Card>
@@ -50,10 +67,6 @@ export default function OrgOverview() {
           </Card>
         </section>
 
-        <section className="mt-6 rounded-xl border border-line px-4 py-3">
-          <p className="mb-2 text-xs text-muted">How solid are these numbers? Share of CO2e by input type (commuting and catalog wattages are assumed).</p>
-          <ShareBar share={s.provenance_share} />
-        </section>
 
         <section className="mt-10 grid gap-10 md:grid-cols-2">
           <div>
@@ -96,6 +109,10 @@ export default function OrgOverview() {
             </tbody>
           </table>
           <p className="mt-2 text-xs text-muted">The training campus has no monthly history (its prediction is annual), so it shows no change.</p>
+        </section>
+        <section className="mt-12 rounded-xl border border-line px-4 py-3">
+          <p className="mb-2 text-xs text-muted">How solid are these numbers? Share of CO2e by input type (commuting and catalog wattages are assumed).</p>
+          <ShareBar share={s.provenance_share} />
         </section>
       </main>
     </>
