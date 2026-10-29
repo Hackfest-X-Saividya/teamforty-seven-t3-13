@@ -111,20 +111,22 @@ function SideNav({ mode, onPick }: { mode: Mode; onPick?: () => void }) {
   );
 }
 
-/** Carbon Aura mark: a twirl of spaghetti whose single strand wiggles along the ground and rises into a leaf, inside an aura. */
-const STRAND = "M21.5 47.5c-4.6.6-7.6-2.4-6.4-5.8 1.2-3.3 6.2-3.7 7.6-.8 1.3 2.7-1.6 4.9-3.6 3.6-1.7-1.1-.7-3.4 1-3.1M22.7 41c2.2-2.6 4.6-2.4 6.1-.3 1.4 2 3.6 2.1 5.2.2C33 31 38.5 20.5 49.5 16.5 49.3 29 43.5 39.2 34 40.9M34.6 40c3.4-6.2 7.6-11.6 12.6-16";
+/** Carbon Aura mark: a gold double-stroke C (the aura) with a sage leaf in its opening.
+ *  `light` = drawn on the dark forest panels (sidebar, sign-in hero); otherwise it follows the page theme. */
+const C_OUTER = "M50.4 13.6A26 26 0 1 0 50.4 50.4";
+const C_INNER = "M45.4 17.6A19.5 19.5 0 1 0 45.4 46.4";
+const LEAF = "M33 50C34 37.5 43.5 27.5 58 24.5C58.4 38.5 49 48.5 33 50Z";
+const RIB = "M34.8 48.2C40.8 40.8 46.8 34.3 54.2 28.6";
 
-export function Mark({ size = 28, light = false }: { size?: number; light?: boolean }) {
+export function Mark({ size = 32, light = false }: { size?: number; light?: boolean }) {
+  const gold = light ? "#DDBE7E" : "var(--logo-gold)";
+  const leaf = light ? "#A9D3B4" : "var(--logo-leaf)";
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden className="shrink-0">
-      <defs>
-        <radialGradient id={light ? "mk-a-l" : "mk-a"} cx="50%" cy="45%" r="55%">
-          <stop offset="0" stopColor={light ? "#fbf6ea" : "#1f4630"} /><stop offset="1" stopColor={light ? "#efe6d0" : "#0f2017"} />
-        </radialGradient>
-      </defs>
-      <circle cx="32" cy="32" r="31" fill={`url(#${light ? "mk-a-l" : "mk-a"})`} />
-      <circle cx="32" cy="32" r="26.5" fill="none" stroke={light ? "#1f6b49" : "#d4b67a"} strokeOpacity="0.28" />
-      <path d={STRAND} fill="none" stroke={light ? "#1f5a40" : "#ecd9ab"} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={C_OUTER} fill="none" stroke={gold} strokeWidth="3.6" strokeLinecap="round" />
+      <path d={C_INNER} fill="none" stroke={gold} strokeWidth="2.6" strokeLinecap="round" opacity="0.85" />
+      <path d={LEAF} fill={leaf} />
+      <path d={RIB} fill="none" stroke={light ? "#143726" : "var(--logo-rib)"} strokeOpacity="0.35" strokeWidth="1.1" strokeLinecap="round" />
     </svg>
   );
 }
@@ -133,7 +135,7 @@ export function Logo({ light = false }: { light?: boolean }) {
   return (
     <span className="flex items-center gap-2">
       <Mark light={light} />
-      <span className={`font-serif text-[19px] tracking-tight ${light ? "text-[#f3eee0]" : "text-text"}`}>Carbon <span className="italic text-champagne">Aura</span></span>
+      <span className={`font-serif text-[20px] tracking-tight ${light ? "text-[#EEF3EA]" : "text-[var(--logo-text)]"}`}>Carbon Aura</span>
     </span>
   );
 }
