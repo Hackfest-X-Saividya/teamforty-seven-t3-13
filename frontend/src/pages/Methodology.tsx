@@ -3,7 +3,6 @@ import type { Factor } from "../types";
 import { CATEGORY_LABEL, pct } from "../format";
 import { QualityFlag } from "../components/Badges";
 import { PageHeader } from "../components/ui";
-import { SdgPanel } from "../components/Impact";
 
 interface Method {
   factors: (Factor & { valid_for: { from: string; to: string } | null })[];
@@ -26,9 +25,8 @@ export default function Methodology() {
   return (
     <main className="mx-auto max-w-5xl px-4 pb-24">
       <PageHeader kicker="Methodology" title="Where every number comes from">
-        The factor list is generated from the app's factor table ({m.factors.length} factors); no value is typed by hand.
+        Generated from the app's factor table ({m.factors.length} factors). Nothing here is typed by hand.
       </PageHeader>
-      <SdgPanel />
 
       <section className="mt-8 grid gap-8 md:grid-cols-2">
         <div>
